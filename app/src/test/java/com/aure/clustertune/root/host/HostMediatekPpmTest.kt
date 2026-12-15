@@ -208,6 +208,44 @@ class HostMediatekPpmTest {
         assertEquals("2600000", fs.read(max2))
     }
 
+    @Test fun `stock puts a stale raw maximum back to the hardware maximum`() {
+        val kernel = FakePpm()
+        // Retroid raised policy4's raw maximum to its High mode floor and never lowered it again.
+        kernel.values["/cpu/policy4/scaling_max_freq"] = "1740000"
+        val fs = active(kernel)
+        val max1 = "/cpu/policy4/scaling_max_freq"
+        assertTrue(fs.write(max1, "2600000"))
+        assertEquals(PpmLimit(-1, -1), kernel.limit(1))
+        assertEquals("2600000", kernel.values[max1])
+        assertEquals(listOf(max1 to "2600000"), kernel.order.filter { it.first == max1 })
+    }
+
+    @Test fun `a profile cap also clears a stale raw maximum`() {
+        val kernel = FakePpm()
+        kernel.values["/cpu/policy4/scaling_max_freq"] = "1740000"
+        val fs = active(kernel)
+        assertTrue(fs.write("/cpu/policy4/scaling_max_freq", "2200000"))
+        assertEquals(PpmLimit(-1, 3), kernel.limit(1))
+        assertEquals("2600000", kernel.values["/cpu/policy4/scaling_max_freq"])
+    }
+
+    @Test fun `a raw maximum already at the hardware maximum is not rewritten`() {
+        val kernel = FakePpm()
+        val fs = active(kernel)
+        assertTrue(fs.write(max0, "1000000"))
+        assertTrue(fs.write(max0, "2000000"))
+        assertTrue(kernel.order.none { it.first == max0 })
+    }
+
+    @Test fun `a refused raw maximum write does not fail the limit`() {
+        val kernel = FakePpm()
+        kernel.values["/cpu/policy4/scaling_max_freq"] = "1740000"
+        kernel.refuseRawWrites = true
+        val fs = active(kernel)
+        assertTrue(fs.write("/cpu/policy4/scaling_max_freq", "2600000"))
+        assertEquals(PpmLimit(-1, -1), kernel.limit(1))
+    }
+
     @Test fun `UT stays off while any cluster still has a limit`() {
         val kernel = FakePpm()
         val fs = active(kernel)
@@ -319,6 +357,9 @@ class HostMediatekPpmTest {
             MediatekPpmNodes.dvfsTable(1) to table1.joinToString(" ", postfix = " "),
             MediatekPpmNodes.dvfsTable(2) to table2.joinToString(" ", postfix = " "),
             "/cpu/policy0/scaling_min_freq" to "1350000",
+            "/cpu/policy0/scaling_max_freq" to "2000000",
+            "/cpu/policy4/scaling_max_freq" to "2600000",
+            "/cpu/policy7/scaling_max_freq" to "2600000",
             "/cpu/policy0/cpuinfo_max_freq" to "2000000",
             "/cpu/policy0/scaling_cur_freq" to "1350000",
             "/cpu/policy4/scaling_cur_freq" to "1740000",
@@ -336,6 +377,7 @@ class HostMediatekPpmTest {
         var utEnabled = true
         var ignoreWrites = false
         var stickyUt = false
+        var refuseRawWrites = false
         val finalOverrideMax = mutableMapOf<Int, Int>()
         val lines = mutableListOf<String>()
         val order = mutableListOf<Pair<String, String>>()
@@ -372,7 +414,10 @@ class HostMediatekPpmTest {
                     require(index == 1)
                     if (!stickyUt) utEnabled = state == 1
                 }
-                else -> values[path] = value
+                else -> {
+                    if (refuseRawWrites && path.endsWith("scaling_max_freq")) return false
+                    values[path] = value
+                }
             }
             return true
         }

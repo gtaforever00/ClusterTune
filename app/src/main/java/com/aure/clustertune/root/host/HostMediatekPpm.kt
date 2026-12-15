@@ -259,12 +259,13 @@ class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesyst
             if (!flush()) return false
             touched = true
             if (!applyLimit(target.cluster, target.isMaximum, target.candidates)) return false
+            if (target.isMaximum) resetRawMaximum(target.path, target.cluster)
         }
         if (!flush()) return false
         return !touched || reconcileUt()
     }
 
-    private class LimitTarget(val cluster: MediatekPpmCluster, val isMaximum: Boolean, val candidates: List<String>)
+    private class LimitTarget(val path: String, val cluster: MediatekPpmCluster, val isMaximum: Boolean, val candidates: List<String>)
 
     private fun limitTarget(config: Config, operation: HostMutation): LimitTarget? {
         val (path, candidates) = when (operation) {
@@ -273,8 +274,8 @@ class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesyst
             is HostMutation.WritePreferred -> operation.path to listOf(operation.preferred, operation.fallback)
             else -> return null
         }
-        config.maxNodes[path]?.let { return LimitTarget(it, true, candidates) }
-        config.minNodes[path]?.let { return LimitTarget(it, false, candidates) }
+        config.maxNodes[path]?.let { return LimitTarget(path, it, true, candidates) }
+        config.minNodes[path]?.let { return LimitTarget(path, it, false, candidates) }
         return null
     }
 
@@ -293,6 +294,19 @@ class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesyst
         }
         translationError = "CPU limit ${candidates.joinToString()} was not accepted for PPM cluster ${cluster.index}"
         return false
+    }
+
+    /**
+     * Puts the real `scaling_max_freq` back to the hardware maximum so the hard limit is the only
+     * cap. Retroid raises a raw maximum that sits below its floor when the mode changes (for
+     * example policy4 1500000 becomes 1740000 in High mode) and never lowers it again, so a stale
+     * raw value would otherwise survive Stock. Best effort: the limit is already applied and
+     * verified through the hard limit, so a refused write is not an error.
+     */
+    private fun resetRawMaximum(path: String, cluster: MediatekPpmCluster) {
+        val hardware = cluster.hardwareMax.toString()
+        if (delegate.read(path)?.trim() == hardware) return
+        delegate.write(path, hardware)
     }
 
     /** Keeps UT off while any hard limit is set, and turns it back on once none is. */
