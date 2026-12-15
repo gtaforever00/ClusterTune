@@ -1,6 +1,37 @@
-# Limit tests through PServer, 2026-12-15, performance_mode=0, synthetic load, screen at launcher.
-# Test 1: GPU cap index 22 and policy4 max 1335000 requested together. GPU cap held; the CPU
-# write read back unchanged (cause unknown). Stopped early by an 85 C cutoff.
+# Retroid Pocket 4 Pro limit test results
+
+Limit tests through PServer on 2026-12-15, with `performance_mode=0`. Each test ran synthetic load over adb with the screen at the launcher. All values were restored afterwards.
+
+## Results
+
+| Test | Write | Held? | Samples | Notes |
+|---|---|---|---|---|
+| 1, GPU cap | `custom_upbound_gpu_freq` = `22` | Yes, held at 553 MHz | 32 | Draw rate fell from about 50/s to 34/s. Stopped by the 85 C cutoff. |
+| 1, CPU cap | policy4 `scaling_max_freq` = `1335000` | No, read back `2600000` | 32 | Cause unknown. Run together with the GPU cap. |
+| 2, CPU cap | policy4 `scaling_max_freq` = `1335000` | Yes | 25 idle, 20 with GPU load | No GPU cap was set. |
+
+Test 1 held the GPU cap for all 32 capped samples. Uncapped, the GPU ran at 836 MHz. Writing `0` restores it.
+
+## Notes
+
+- **Unexplained CPU write failure.** Test 1 requested policy4 max `1335000`, but the value read back `2600000` for every sample. Test 2 held the same write with GPU load added but no GPU cap. The GPU cap write and the heavier load in test 1 have not been separated.
+- **Suspected cause.** The PPM user limit later showed minimum index 0 on every cluster, so a MediaTek performance boost is a suspect. This is not proven.
+- **Temperature.** Test 1 reached 85.1 C on its 32nd capped sample and was stopped by the cutoff. Keep a temperature cutoff in load tests.
+- **Stray load processes.** Toybox `timeout` does not kill its child process when it is itself killed. Check for leftover load processes after a run.
+- **GL renderer.** The log reports `Mali-G57 MC9`, which does not match the `Mali-G77 9 cores` reported by `gpuinfo`. See the [device probe](rp4pro-probe.md).
+
+## See also
+
+- [Device probe](rp4pro-probe.md)
+- [PServer read results](rp4pro-pserver-read.md)
+
+## Raw logs
+
+Each line is one sample. Test 1 layout: test, second, GPU cap index, GPU kHz, GPU draws per second, CPU kHz for clusters 0, 4 and 7, the GPU cap, the policy4 max and the temperature (milli-C).
+
+### Test 1: GPU cap and CPU write
+
+```text
 ORIGINAL gpu=0 cpu4max=2600000
 [ 1296.925736] (Thread-2) Successfully parsed 2 environment variable(s) from /vendor/etc/mali_platform.config.
 Could not open module param file '/sys/module/mali_kbase/parameters/large_page_conf'
@@ -55,10 +86,13 @@ ABORT java.lang.Exception: too hot: 85141
 RESTORE gpu=0 cpu4max=2600000
 GL error=0
 DONE
+```
 
-# Test 2: policy4 max only, one load loop on CPUs 4-6, GPU load added later. Cap held throughout.
-# Line layout: phase, second, max before write, write result (- = not needed), current kHz,
-# draws so far, CPU temp (milli-C), PPM state.
+### Test 2: CPU cap only, then with GPU load
+
+Line layout: phase, second, max before write, write result (`-` = not needed), current kHz, draws so far, CPU temp (milli-C), PPM state.
+
+```text
 ORIGINAL gpu=0 cpu4max=2600000
 CPUBASE 1 2600000 - 2600000 draws=0 58125 | 0:-1,-11:-1,-12:-1,-1 Final limit: cluster 0: (15)(0)(4)(4) cluster 1: (15)(0)(3)(3) cluster 2: (15)(0)(1)(1)
 CPUBASE 2 2600000 - 2600000 draws=0 56569 | 0:-1,-11:-1,-12:-1,-1 Final limit: cluster 0: (15)(0)(4)(4) cluster 1: (15)(0)(3)(3) cluster 2: (15)(0)(1)(1)
@@ -121,3 +155,4 @@ AFTER 3 2600000 - 2600000 draws=1191 63196 | 0:-1,-11:-1,-12:-1,-1 Final limit: 
 AFTER 4 2600000 - 2600000 draws=1243 63750 | 0:-1,-11:-1,-12:-1,-1 Final limit: cluster 0: (15)(0)(4)(4) cluster 1: (15)(0)(3)(3) cluster 2: (15)(0)(1)(1)
 GL error=0
 DONE
+```

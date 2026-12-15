@@ -19,9 +19,9 @@ frequencies using the built-in PServer. Ask any questions that arise.
 Remotes: `origin` is the fork (`gtaforever00/ClusterTune`, SSH); `upstream` is the original
 project, fetch only. RP4 Pro work goes on branch `feat/rp4pro-support`, based on upstream
 commit `eaa4f55` (v1.5.0). No app code has changed. The device was probed read-only as the adb shell user on 2026-12-15; full
-output is in `docs/rp4pro-probe.txt`. To repeat it:
+output is in `docs/rp4pro-probe.md`. To repeat it, write the capture to a scratch file and paste it into that document's raw sections:
 
-    /mnt/d/Android/Sdk/platform-tools/adb.exe shell sh < scripts/probe-device.sh | tr -d '\r' > docs/rp4pro-probe.txt
+    /mnt/d/Android/Sdk/platform-tools/adb.exe shell sh < scripts/probe-device.sh | tr -d '\r' > rp4pro-probe.txt
 
 ## How upstream works
 
@@ -70,7 +70,7 @@ Kotlin/Compose app plus a privileged host process. Main code is under
   `performance_mode=0` (system setting). It wasn't seen writing `custom_upbound_gpu_freq`
   or `scaling_max_freq`, but the log may be incomplete.
 
-Raw root output: `docs/rp4pro-pserver-read.txt`.
+Raw root output: `docs/rp4pro-pserver-read.md`.
 
 ## What the port has to solve
 
@@ -83,7 +83,7 @@ Raw root output: `docs/rp4pro-pserver-read.txt`.
 
 ## Limit test results (2026-12-15, `performance_mode=0`)
 
-Synthetic load over adb, all values restored afterwards. Log: `docs/rp4pro-limit-test.txt`.
+Synthetic load over adb, all values restored afterwards. Log: `docs/rp4pro-limit-test.md`.
 
 - GPU: writing `22` to `custom_upbound_gpu_freq` held the GPU at 553 MHz for all 32
   samples (uncapped: 836 MHz). Draw rate fell from about 50/s to 34/s. Writing `0`

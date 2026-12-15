@@ -1,5 +1,61 @@
+# Retroid Pocket 4 Pro device probe
 
-=== Identity
+Read-only probe of the Retroid Pocket 4 Pro on 2026-12-15, run as the adb `shell` user. The probe wrote nothing to the device. The summary comes first, followed by the raw output for each probe section.
+
+## Summary
+
+- **SoC and OS:** MediaTek `MT8797Z/CNZA` (`ro.board.platform` is `mt6893`). Android 13 (SDK 33), kernel 4.19.191, `user` build.
+- **CPU:** three cpufreq policies, all using the `mt-cpufreq` driver. The `scaling_governor` is `schedutil` on each. Root reads back the hardware limits as the current min and max.
+- **GPU:** Mali-G77 MC9 with 33 frequency levels. Upstream cannot detect it: `/sys/class/devfreq` is empty and there is no KGSL node.
+- **Access:** the `scaling_min_freq`, `scaling_max_freq` and `scaling_governor` nodes are mode 0660 `system:system`, so the shell user cannot read them. `/proc/gpufreq/*` and the GED `current_freqency` and `gpu_utilization` nodes are root-only. `custom_upbound_gpu_freq` and `custom_boost_gpu_freq` are readable.
+- **SELinux:** `getenforce` is denied to the shell user. SELinux logs show `permissive=1`, so denials are logged but not enforced.
+- **PServer:** `pservice` runs as root in SELinux domain `pservice:s0`. Its results are in [the PServer read results](rp4pro-pserver-read.md).
+- **MediaTek power management:** `/proc/ppm` is enabled, with the thermal and user-limit policies active.
+
+### CPU policies
+
+| Policy | CPUs | Min (kHz) | Max (kHz) | Steps |
+|---|---|---|---|---|
+| policy0 | 0-3 | 500000 | 2000000 | 16 |
+| policy4 | 4-6 | 437000 | 2600000 | 16 |
+| policy7 | 7 | 659000 | 2600000 | 16 |
+
+### GPU levels
+
+The GPU has 33 levels, index 0 to 32, in kHz:
+
+```text
+836000 825000 815000 805000 795000 785000 775000 765000 755000 745000 735000
+725000 715000 705000 695000 685000 675000 654000 634000 614000 593000 573000
+553000 532000 512000 492000 471000 451000 431000 410000 390000 370000 350000
+```
+
+Read the table from the device rather than hard-coding it.
+
+## Notes
+
+- The GL renderer string in the limit-test log reports `Mali-G57 MC9`, but `gpuinfo` reports `Mali-G77 9 cores r0p1`. This is not resolved.
+
+## Reproducing
+
+Run this from WSL:
+
+```bash
+/mnt/d/Android/Sdk/platform-tools/adb.exe shell sh < scripts/probe-device.sh | tr -d '\r' > rp4pro-probe.txt
+```
+
+Then replace the raw sections below with the new output.
+
+## See also
+
+- [PServer read results](rp4pro-pserver-read.md)
+- [Limit test results](rp4pro-limit-test.md)
+
+## Raw output
+
+### Identity
+
+```text
 uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
 ro.product.manufacturer=Moorechip
 ro.product.model=Retroid Pocket 4 Pro
@@ -15,13 +71,19 @@ ro.build.version.sdk=33
 ro.build.type=user
 4.19.191
 getenforce: Couldn't get enforcing status: Permission denied
+```
 
-=== PServer
+### PServer
+
+```text
 Service PServerBinder: found
 u:r:pservice:s0                root          1079     1   74936  19740 0                   0 S pservice
 -rwxr-xr-x 1 root shell u:object_r:pservice_exec:s0  16504 2008-12-31 19:00 /system/bin/pservice
+```
 
-=== CPU policies
+### CPU policies
+
+```text
 --- -r--r--r-- 1 root root u:object_r:sysfs_devices_system_cpu:s0  4096 2026-12-15 00:15 /sys/devices/system/cpu/cpufreq/policy0/affected_cpus
 0 1 2 3
 
@@ -174,9 +236,11 @@ mt-cpufreq
 1108000 276
 921000 210
 659000 39793
+```
 
+### MediaTek CPU power management
 
-=== MediaTek CPU power management
+```text
 /proc/cpufreq:
 total 0
 dr-xr-xr-x 6 root   root   u:object_r:proc_cpufreq:s0  0 2026-12-15 00:15 MT_CPU_DVFS_B
@@ -274,12 +338,17 @@ Usage: echo <idx> <1/0> > /proc/ppm/policy_status
 
 --- -rw-rw---- 1 system system u:object_r:proc_ppm:s0  0 2026-12-15 00:15 /proc/ppm/policy/userlimit_min_cpu_freq
 (unreadable)
+```
 
+### GPU: devfreq and KGSL
 
-=== GPU: devfreq and KGSL
+```text
 total 0
+```
 
-=== GPU: MediaTek gpufreq
+### GPU: MediaTek gpufreq
+
+```text
 /proc/gpufreq:
 total 0
 -rw-rw---- 1 root root u:object_r:proc:s0  0 2026-12-15 00:15 gpufreq_aging_enable
@@ -373,9 +442,11 @@ total 0
 
 --- -r--r----- 1 root root u:object_r:sysfs_ged:s0  4096 2026-12-15 00:15 /sys/kernel/ged/hal/gpu_utilization
 (unreadable)
+```
 
+### GPU: Mali device
 
-=== GPU: Mali device
+```text
 crw-rw-rw- 1 root root u:object_r:gpu_device:s0  10,  40 2026-12-15 00:04 /dev/mali0
 lrwxrwxrwx 1 root root u:object_r:sysfs:s0             0 2026-12-15 00:15 /sys/class/misc/mali0 -> ../../devices/platform/13000000.mali/misc/mali0
 drwxr-xr-x 6 root root u:object_r:sysfs:s0             0 2026-12-15 00:15 /sys/devices/platform/13000000.mali
@@ -388,6 +459,4 @@ Mali-G77 9 cores r0p1 0x9080
 
 --- -rw-r--r-- 1 root root u:object_r:sysfs:s0  4096 2026-12-15 00:15 /sys/class/misc/mali0/device/dvfs_period
 100
-
-
-=== Done
+```

@@ -1,6 +1,7 @@
 #!/system/bin/sh
 # Read-only probe of CPU/GPU frequency controls. Writes nothing on the device.
-# Run from the PC:  adb shell sh < scripts/probe-device.sh | tr -d '\r' > docs/rp4pro-probe.txt
+# Run from the PC:  adb shell sh < scripts/probe-device.sh | tr -d '\r' > rp4pro-probe.txt
+# Then paste the output into docs/rp4pro-probe.md (see its "Reproducing" section).
 # Runs as the adb shell user, so "unreadable" may only mean that root is needed.
 
 section() { echo; echo "=== $1"; }
