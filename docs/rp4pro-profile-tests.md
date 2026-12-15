@@ -72,6 +72,7 @@ Stock applied, `performance_mode=2` (as found), mins 500000, 437000, 659000, max
 
 ## See also
 
+- [CPU mode quirks report](rp4pro-cpu-mode-quirks.md)
 - [Limit test](rp4pro-limit-test.md)
 - [Device probe](rp4pro-probe.md)
 - [PServer read results](rp4pro-pserver-read.md)
