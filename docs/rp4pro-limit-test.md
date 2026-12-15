@@ -15,13 +15,14 @@ Test 1 held the GPU cap for all 32 capped samples. Uncapped, the GPU ran at 836 
 ## Notes
 
 - **Unexplained CPU write failure.** Test 1 requested policy4 max `1335000`, but the value read back `2600000` for every sample. Test 2 held the same write with GPU load added but no GPU cap. The GPU cap write and the heavier load in test 1 have not been separated.
-- **Suspected cause.** The PPM user limit later showed minimum index 0 on every cluster, so a MediaTek performance boost is a suspect. This is not proven.
+- **Suspected cause.** A cap below Retroid's performance-mode CPU floor. See the [profile and mode tests](rp4pro-profile-tests.md). Not proven for this run.
 - **Temperature.** Test 1 reached 85.1 C on its 32nd capped sample and was stopped by the cutoff. Keep a temperature cutoff in load tests.
 - **Stray load processes.** Toybox `timeout` does not kill its child process when it is itself killed. Check for leftover load processes after a run.
 - **GL renderer.** The log reports `Mali-G57 MC9`, which does not match the `Mali-G77 9 cores` reported by `gpuinfo`. See the [device probe](rp4pro-probe.md).
 
 ## See also
 
+- [Profile and performance-mode tests](rp4pro-profile-tests.md)
 - [Device probe](rp4pro-probe.md)
 - [PServer read results](rp4pro-pserver-read.md)
 
