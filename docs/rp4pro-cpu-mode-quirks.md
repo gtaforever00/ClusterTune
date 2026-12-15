@@ -126,6 +126,16 @@ In Performance and High modes the cap does nothing while the UT policy is enable
 
 `ut_fix_freq_idx` pins the clusters in those modes (quirk 10), and the UT policy has priority 0, above the user limit. That reason is inferred. Cluster 2 could not be tested: `taskset` returned `Invalid argument` for CPU 7 in both modes, so there is no result for it. The heat and long-session behaviour of the hard limit were not tested.
 
+### 15. A raw `scaling_max_freq` below a higher mode's floor is raised and stays raised
+
+Tested on 2026-12-15 as root. In Standard mode policy4's `scaling_max_freq` was written to 1500000, above the Standard floor (1335000) and below the High floor (1740000). It read back 1500000. After the quick tile switched to High it read 1740000 within 12 s. After switching back to Standard, where the floor is 1335000 again, it still read 1740000. *Measured.*
+
+- With the raw maxes at stock (2000000, 2600000, 2600000), switching Standard, Performance, High and Standard changed nothing. The raise happens only to a max that sits below the new floor.
+- It was first seen as policy4 1740000 and policy7 2600000 after a Stock apply. Those values are the Performance and High floors. Something other than the app had written lower raw maxes earlier. The app routes `scaling_max_freq` to the hard limit and never writes the raw node (checked by logging a Small and a Medium apply).
+- policy0 also read 1725000 (Small's value) after Stock. What wrote it is not known.
+- Whether a raised raw max limits the CPU is not measured. The `Final limit` readout alternated between no limit and a low cap while it was stale, unexplained.
+- The fork now sets the raw `scaling_max_freq` to the hardware maximum whenever it applies a maximum (Stock or a profile), best effort, so a stale value cannot survive. See [hard limit backend](rp4pro-cpu-hard-limit-backend.md).
+
 ## What each quirk means for the fork
 
 - The Large bundled profile (policy0 1250000) cannot apply in Standard mode through `scaling_max_freq`. Standard's floors set a lower bound for every such cap: 1350000, 1335000 and 1370000.
