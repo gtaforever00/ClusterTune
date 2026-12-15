@@ -115,7 +115,7 @@ Standard mode, cluster 0, a pure-compute loop pinned to CPU 0 for 3 s (policy0 f
 
 The speed scales with the cap, below the floor. The limit held for 15 s and across a screen-off cycle (quirk 12).
 
-In Performance and High modes the cap does nothing:
+In Performance and High modes the cap does nothing while the UT policy is enabled. Later tests showed that disabling UT makes the cap work in both modes (see [hard limit lock tests](rp4pro-hard-limit-lock-tests.md)):
 
 | Mode | Cluster | Iterations with no cap, 1000000 and lowest cap |
 |---|---|---|
