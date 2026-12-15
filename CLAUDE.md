@@ -18,7 +18,7 @@ frequencies using the built-in PServer. Ask any questions that arise.
 
 Remotes: `origin` is the fork (`gtaforever00/ClusterTune`, SSH); `upstream` is the original
 project, fetch only. RP4 Pro work goes on branch `feat/rp4pro-support`, based on upstream
-commit `eaa4f55` (v1.5.0). No app code has changed. The device was probed read-only as the adb shell user on 2026-12-15; full
+commit `eaa4f55` (v1.5.0). App code now has MediaTek GPU support and bundled profiles; see `git log`. The device was probed read-only as the adb shell user on 2026-12-15; full
 output is in `docs/rp4pro-probe.md`. To repeat it, write the capture to a scratch file and paste it into that document's raw sections:
 
     /mnt/d/Android/Sdk/platform-tools/adb.exe shell sh < scripts/probe-device.sh | tr -d '\r' > rp4pro-probe.txt
@@ -97,12 +97,22 @@ Synthetic load over adb, all values restored afterwards. Log: `docs/rp4pro-limit
 - Heavy load reached 85 C in about 45 s. Keep a temperature cutoff in load tests. Toybox
   `timeout` doesn't kill its child when it is killed: check for leftover load processes.
 
+## Profile and performance-mode tests (2026-12-15)
+
+Details: `docs/rp4pro-profile-tests.md`.
+
+- Profiles and the GPU cap hold under load in Standard mode. The host launches from the
+  installed app.
+- Raised CPU minimums are Retroid's quick-tile performance modes (`retro_min_cpu_freq`),
+  not hardware. A cap below that floor is clamped, fails to apply or is overridden on a
+  mode change. The GPU cap survived all modes.
+- Not fixed yet: lower a minimum before writing a cap that falls below it.
+
 ## Still unverified
 
-- Why the first CPU write failed, and how often that happens in real games.
-- Caps on policy0 and policy7, over long sessions, and in Retroid's other performance
-  modes.
-- That the PServer host launch works from the installed ClusterTune app.
+- Whether Retroid re-raises CPU floors in real games, and policy0/policy7 caps over long
+  sessions.
+- The GPU floor through the app (no slider).
 - What the three `gpu_utilization` numbers mean.
 
 ## Working rules
