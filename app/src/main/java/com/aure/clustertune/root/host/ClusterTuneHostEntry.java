@@ -196,6 +196,7 @@ public final class ClusterTuneHostEntry {
         IBinder lease;
         IBinder.DeathRecipient leaseDeath;
         final MediatekGpuFilesystem filesystem;
+        final MediatekPpmFilesystem ppmFilesystem;
         final HostApplyEngine engine;
         final HostMinimumProtection minimumProtection;
         final HostGovernorSettings governorSettings;
@@ -210,7 +211,8 @@ public final class ClusterTuneHostEntry {
             this.owner = owner;
             this.generation = generation;
             this.method = method;
-            this.filesystem = new MediatekGpuFilesystem(new RealHostFilesystem());
+            this.ppmFilesystem = new MediatekPpmFilesystem(new RealHostFilesystem());
+            this.filesystem = new MediatekGpuFilesystem(ppmFilesystem);
             this.engine = new HostApplyEngine(filesystem);
             this.minimumProtection = HostMinimumProtection.createIfSupported(filesystem, owner);
             this.governorSettings = HostGovernorSettings.createIfSupported(filesystem, owner);
@@ -767,6 +769,7 @@ public final class ClusterTuneHostEntry {
                         .comparingInt(ClusterTuneHostEntry::policyIndex)
                         .thenComparing(File::getName));
             }
+            configureMediatekPpm(dirs);
             if (dirs != null) {
                 for (File policy : dirs) {
                     String minPath = new File(policy, "scaling_min_freq").getPath();
@@ -780,7 +783,7 @@ public final class ClusterTuneHostEntry {
                     add(candidates, supported);
                     List<Long> timeState = readTimeState(new File(policy, "stats/time_in_state"));
                     add(candidates, timeState);
-                    long current = readLong(new File(maxPath));
+                    long current = readCpuLong(maxPath);
                     long hardware = readLong(new File(policy, "cpuinfo_max_freq"));
                     long stable = Math.max(hardware, max(supported, 0L));
                     stable = Math.max(stable, max(timeState, 0L));
@@ -790,7 +793,7 @@ public final class ClusterTuneHostEntry {
                     // hidden stock bin, but that bin must remain an observed
                     // ceiling rather than being offered as a selectable one.
                     long selectable = supported.isEmpty() ? stable : max(supported, 0L);
-                    long observedMin = readLong(new File(minPath));
+                    long observedMin = readCpuLong(minPath);
                     cpus.add(new CpuDomain(
                             policy.getName(),
                             minPath,
@@ -880,6 +883,31 @@ public final class ClusterTuneHostEntry {
                     readGpuLong(MediatekGpuNodes.MAX_PATH),
                     null,
                     java.util.Collections.emptyList());
+        }
+
+        /**
+         * MediaTek PPM: CPU limits go through the hard user limit, which holds below Retroid's floor
+         * and in its performance modes. Stays off unless every policy matches a PPM cluster table.
+         */
+        private void configureMediatekPpm(File[] policyDirs) {
+            if (policyDirs == null) {
+                return;
+            }
+            ArrayList<MediatekPpmPolicy> policies = new ArrayList<>();
+            for (File policy : policyDirs) {
+                policies.add(new MediatekPpmPolicy(
+                        policy.getPath(),
+                        readFreqs(new File(policy, "scaling_available_frequencies"))));
+            }
+            ppmFilesystem.discover(policies);
+        }
+
+        private long readCpuLong(String path) {
+            try {
+                return Long.parseLong(filesystem.read(path));
+            } catch (Throwable ignored) {
+                return -1L;
+            }
         }
 
         private long readGpuLong(String path) {
@@ -1072,10 +1100,10 @@ public final class ClusterTuneHostEntry {
         private void writeStatePayload(Parcel reply, HostCapabilities value) {
             reply.writeInt(value.getCpus().size());
             for (CpuDomain cpu : value.getCpus()) {
-                reply.writeLong(readLong(new File(cpu.getMaxPath())));
+                reply.writeLong(readCpuLong(cpu.getMaxPath()));
             }
             for (CpuDomain cpu : value.getCpus()) {
-                reply.writeLong(readLong(new File(cpu.getMinPath())));
+                reply.writeLong(readCpuLong(cpu.getMinPath()));
             }
             for (CpuDomain cpu : value.getCpus()) {
                 reply.writeLong(readLong(new File(cpu.getCurPath())));
