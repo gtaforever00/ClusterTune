@@ -19,6 +19,7 @@ interface HostFilesystem {
                 is HostMutation.Chmod -> chmod(operation.path, operation.mode)
                 is HostMutation.Write -> write(operation.path, operation.value)
                 is HostMutation.WriteName -> write(operation.path, operation.value)
+                is HostMutation.WriteLine -> write(operation.path, operation.value)
                 is HostMutation.WriteCandidatesNoReadback -> operation.candidates.any { write(operation.path, it) }
                 is HostMutation.WritePreferred -> {
                     fun accepted(value: String) = write(operation.path, value) && read(operation.path) == value
@@ -40,7 +41,16 @@ sealed interface HostMutation {
     data class WriteCandidatesNoReadback(val path: String, val candidates: List<String>) : HostMutation
     /** Writes the preferred value, falling back when the kernel rejects it or readback differs. */
     data class WritePreferred(val path: String, val preferred: String, val fallback: String) : HostMutation
+    /**
+     * Writes a short command line of space-separated integers (a `-1` is allowed), such as the PPM
+     * `<cluster> <kHz>` and `<index> <1/0>` nodes. The kernel never echoes the line back, so there is
+     * no readback; callers verify through a node that does reflect the state.
+     */
+    data class WriteLine(val path: String, val value: String) : HostMutation
 }
+
+/** Accepts only integers separated by single spaces, at most 40 characters. */
+internal val hostLinePattern = Regex("-?[0-9]+( -?[0-9]+){0,3}")
 
 class RealHostFilesystem @JvmOverloads constructor(
     private val pollTimeoutMs: Long = 2_000L,
@@ -103,6 +113,18 @@ class RealHostFilesystem @JvmOverloads constructor(
                             .append(" 2>/dev/null)\" = ")
                             .append(shellQuote(value))
                             .append(" ]; ")
+                    }
+
+                    is HostMutation.WriteLine -> {
+                        if (operation.value.length > 40 || !hostLinePattern.matches(operation.value)) {
+                            mutationError = "invalid line value"
+                            return false
+                        }
+                        append("echo ")
+                            .append(shellQuote(operation.value))
+                            .append(" > ")
+                            .append(shellQuote(operation.path))
+                            .append(" 2>/dev/null; ")
                     }
 
                     is HostMutation.WriteCandidatesNoReadback -> {
@@ -244,6 +266,7 @@ class RealHostFilesystem @JvmOverloads constructor(
         is HostMutation.Chmod -> path
         is HostMutation.Write -> path
         is HostMutation.WriteName -> path
+        is HostMutation.WriteLine -> path
         is HostMutation.WriteCandidatesNoReadback -> path
         is HostMutation.WritePreferred -> path
     }
@@ -252,6 +275,7 @@ class RealHostFilesystem @JvmOverloads constructor(
         is HostMutation.Chmod -> "chmod"
         is HostMutation.Write -> "write"
         is HostMutation.WriteName -> "write-name"
+        is HostMutation.WriteLine -> "write-line"
         is HostMutation.WriteCandidatesNoReadback -> "write-candidates"
         is HostMutation.WritePreferred -> "write-preferred"
     }
@@ -807,6 +831,7 @@ class HostApplyEngine(private val fs: HostFilesystem) {
                 is HostMutation.Chmod -> path
                 is HostMutation.Write -> path
                 is HostMutation.WriteName -> path
+                is HostMutation.WriteLine -> path
                 is HostMutation.WriteCandidatesNoReadback -> path
                 is HostMutation.WritePreferred -> path
             }
