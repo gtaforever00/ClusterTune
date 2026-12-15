@@ -15,8 +15,8 @@ The raised `scaling_min_freq` values are not hardware limits. The hardware range
 | Mode | `retro_min_cpu_freq` | CPU mins (kHz) | GPU floor index | `ut_fix_freq_idx` |
 |---|---|---|---|---|
 | Standard (0) | 6,10,11 | 1350000, 1335000, 1370000 | 32 (none) | not pinned |
-| Performance (1) | 6,6,0 | 1350000, 1740000, 2600000 | 24 (512 MHz) | 0, pinned |
-| High Performance (2) | 6,6,0 | 1350000, 1740000, 2600000 | 0 (836 MHz) | 0, pinned |
+| Performance (1) | 6,6,0 | 1350000, 1740000, 2600000 | 24 (512 MHz) | 2,1,0, pinned |
+| High Performance (2) | 6,6,0 | 1350000, 1740000, 2600000 | 0 (836 MHz) | 0,0,0, pinned |
 
 - Setting `performance_mode` with `settings` alone does not apply floors. Changing it through the quick tile does.
 - With `performance_mode=0` set only through `settings`, the mins read the hardware values and `retro_min_cpu_freq` read 15,15,15.

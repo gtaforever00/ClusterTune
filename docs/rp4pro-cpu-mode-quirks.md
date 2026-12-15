@@ -35,19 +35,30 @@ When a cap is written below the current minimum, the kernel raises the cap to th
 
 Writing `500000` to policy0 `scaling_min_freq` in Standard mode leaves it at `1350000`. The effective minimum is the higher of the cpufreq request and the Retroid floor. Upstream's "lower the minimum first" logic therefore cannot fix this on the device. *Measured.*
 
-### 5. Retroid restores its floor within about a second
+### 5. Retroid restores its floor within about a second, in every mode
 
-Writing `15 15 15` to `retro_min_cpu_freq` is accepted, and the mins drop to the hardware values. The mins then rise again:
+Writing `15 15 15` to `retro_min_cpu_freq` is accepted, then Retroid's value comes back. *Measured in all three modes.*
 
-- In one run Retroid restored `6 10 11` within about 150 ms.
-- In another run the value held for about 1 s and was back at the next 0.5 s sample.
-- A third run was already restored by the time of a 1 s read.
+| Mode | Value Retroid restores | Time until restored |
+|---|---|---|
+| Standard | 6 10 11 | about 150 ms to 1 s (three runs) |
+| Performance | 6 6 0 | between 0.75 s and 1 s |
+| High Performance | 6 6 0 | under 0.25 s in one run, under 1 s in the other |
 
-The restore did not depend on a mode change. *Measured, in Standard mode only.*
+The restore did not depend on a mode change. In the Performance and High runs, `scaling_min_freq` never left the raised values while `retro_min_cpu_freq` read `15 15 15`. The window was too short for the kernel to react.
 
-### 6. `chmod` does not stop it
+### 6. `chmod` does not stop it, in any mode
 
-With `retro_min_cpu_freq` set to mode `444`, a root write was still accepted and Retroid still restored `6 10 11` within about a second. The mode stayed `444` for the whole 30 s, so nothing changed it back. The restore comes from a root writer that ignores file mode, which fits the `dac_override` use in the SELinux audit log. SELinux is permissive. Upstream's minimum protection (removing write bits from `scaling_min_freq`) cannot stop this either. The original mode `644` was put back afterwards. *Measured. The cause of the bypass is inferred.*
+With `retro_min_cpu_freq` set to mode `444`, a root write was still accepted and Retroid still restored its value within about a second. This held in Standard, Performance and High. The mode stayed `444` throughout, so nothing changed it back. The writer ignores file mode, which fits the `dac_override` use in the SELinux audit log (SELinux is permissive). Upstream's minimum protection (removing write bits from `scaling_min_freq`) cannot stop this either. The original mode `644` and value were put back afterwards. *Measured. The cause of the bypass is inferred.*
+
+### 6a. Who writes it
+
+*Read-only, and partly inferred.*
+
+- The audit log shows `sh` processes in the `pservice` domain opening and writing `retro_min_cpu_freq` about every 14 s.
+- `com.retroidpocket.gameassistant` (system uid 1000, version 2.0) was denied a binder `call` to `pservice` in the log. It runs `ForegroundAppMonitorV4Service`, `AppConfigService` and `FloatingViewService`. `com.retroidpocket.rp3settings` also runs as system.
+- The Game Assistant is the likely source: it applies per-app performance settings through PServer. This is not proven.
+- Stopping it was not tested.
 
 ### 7. A mode change overrides existing caps
 
@@ -68,7 +79,7 @@ In Performance mode, re-applying a profile dropped the mins to the hardware valu
 
 ### 10. Performance and High pin the CPUs
 
-`ut_fix_freq_idx` is 0 on all clusters in the two upper modes. The CPUs then run at their top allowed frequency, which is exactly the cap when one is set. The device reached 82 C at idle in Performance mode and hit the 85 C cutoff after 4 to 8 samples of load. *Measured.*
+`ut_fix_freq_idx` is 2, 1, 0 in Performance mode and 0, 0, 0 in High mode (clusters 0, 1 and 2). The earlier note that Performance read 0 everywhere was wrong. The CPUs then run at their top allowed frequency, which is exactly the cap when one is set. The device reached 82 C at idle in Performance mode and hit the 85 C cutoff after 4 to 8 samples of load. *Measured.*
 
 ### 11. The GPU is not affected the same way
 
@@ -83,8 +94,7 @@ The GPU cap (`custom_upbound_gpu_freq`) survived every mode switch. Retroid only
 ## Not yet known
 
 - Why floors stay down after an apply in Performance and High but not in Standard.
-- Whether the Standard-mode restore (quirks 5 and 6) also happens in the other modes. It was only tested in Standard.
-- What triggers the restore: a timer, a watcher on the node, or something else. The audit log shows `pservice` writing `retro_min_cpu_freq` about every 10 to 15 s.
+- What triggers the sub-second restore: a watcher, or a poll faster than the 14 s writes seen in the audit log. See quirk 6a.
 - Whether any of this happens in real games, or over long sessions.
 - How the GPU behaves when its cap is below its floor.
 - Whether other firmware versions behave the same.
