@@ -195,7 +195,7 @@ public final class ClusterTuneHostEntry {
         final HostProcessLifecycle lifecycle = new HostProcessLifecycle();
         IBinder lease;
         IBinder.DeathRecipient leaseDeath;
-        final RealHostFilesystem filesystem;
+        final MediatekGpuFilesystem filesystem;
         final HostApplyEngine engine;
         final HostMinimumProtection minimumProtection;
         final HostGovernorSettings governorSettings;
@@ -210,7 +210,7 @@ public final class ClusterTuneHostEntry {
             this.owner = owner;
             this.generation = generation;
             this.method = method;
-            this.filesystem = new RealHostFilesystem();
+            this.filesystem = new MediatekGpuFilesystem(new RealHostFilesystem());
             this.engine = new HostApplyEngine(filesystem);
             this.minimumProtection = HostMinimumProtection.createIfSupported(filesystem, owner);
             this.governorSettings = HostGovernorSettings.createIfSupported(filesystem, owner);
@@ -812,6 +812,9 @@ public final class ClusterTuneHostEntry {
             if (gpu == null) {
                 gpu = discoverDevfreqGpu();
             }
+            if (gpu == null) {
+                gpu = discoverMediatekGpu();
+            }
             if (cpus.isEmpty()) {
                 throw new IllegalStateException("no CPU policies discovered");
             }
@@ -849,6 +852,42 @@ public final class ClusterTuneHostEntry {
                     current,
                     gpuGovernorPath(kgsl),
                     gpuGovernors(kgsl));
+        }
+
+        /** MediaTek GED: cap and floor are OPP level indexes, presented to the engine as Hz. */
+        private GpuDomain discoverMediatekGpu() {
+            if (!new File(MediatekGpuNodes.MAX_PATH).isFile()) {
+                return null;
+            }
+            MediatekGpuCodec codec = MediatekGpuCodec.parseOppDump(readText(new File(MediatekGpuNodes.OPP_DUMP)));
+            if (codec == null) {
+                return null;
+            }
+            filesystem.setCodec(codec);
+            List<Long> frequencies = codec.supportedHz();
+            long stable = max(frequencies, 0L);
+            boolean hasMin = new File(MediatekGpuNodes.MIN_PATH).isFile();
+            return new GpuDomain(
+                    "mtk-ged",
+                    hasMin ? MediatekGpuNodes.MIN_PATH : null,
+                    MediatekGpuNodes.MAX_PATH,
+                    new File(MediatekGpuNodes.CURRENT_PATH).isFile() ? MediatekGpuNodes.CURRENT_PATH : null,
+                    frequencies,
+                    stable,
+                    stable,
+                    hasMin ? readGpuLong(MediatekGpuNodes.MIN_PATH) : -1L,
+                    stable,
+                    readGpuLong(MediatekGpuNodes.MAX_PATH),
+                    null,
+                    java.util.Collections.emptyList());
+        }
+
+        private long readGpuLong(String path) {
+            try {
+                return Long.parseLong(filesystem.read(path));
+            } catch (Throwable ignored) {
+                return -1L;
+            }
         }
 
         private GpuDomain discoverDevfreqGpu() {
@@ -1045,9 +1084,9 @@ public final class ClusterTuneHostEntry {
             if (value.getGpu() != null) {
                 GpuDomain gpu = value.getGpu();
                 File gpuMaxPath = new File(gpu.getMaxPath());
-                reply.writeLong(readLong(gpuMaxPath));
+                reply.writeLong(readGpuLong(gpu.getMaxPath()));
                 boolean hasMinPath = gpu.getMinPath() != null;
-                long liveMinimum = hasMinPath ? readLong(new File(gpu.getMinPath())) : -1L;
+                long liveMinimum = hasMinPath ? readGpuLong(gpu.getMinPath()) : -1L;
                 File gpuDirectory = gpuMaxPath.getParentFile();
                 boolean pathlessKgsl = !hasMinPath
                         && "max_gpuclk".equals(gpuMaxPath.getName())
@@ -1066,7 +1105,7 @@ public final class ClusterTuneHostEntry {
                         pathlessKgsl,
                         liveKgslFrequencies,
                         liveKgslMinPowerLevel));
-                reply.writeLong(gpu.getCurPath() == null ? -1 : readLong(new File(gpu.getCurPath())));
+                reply.writeLong(gpu.getCurPath() == null ? -1 : readGpuLong(gpu.getCurPath()));
             }
             writeLiveGovernors(reply, value);
         }
