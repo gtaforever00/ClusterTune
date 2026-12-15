@@ -3,8 +3,8 @@
   ClusterTune
 </h1>
 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/AurelioB/ClusterTune/total)
-![GitHub Release](https://img.shields.io/github/v/release/AurelioB/ClusterTune)
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/gtaforever00/ClusterTune/total)
+![GitHub Release](https://img.shields.io/github/v/release/gtaforever00/ClusterTune)
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/J3J518XVKR)
 
@@ -47,12 +47,15 @@ Ready-made Small, Medium, and Large Underclock profiles are included for:
 | AYN Thor | QCS8550 (Snapdragon 8 Gen 2) |
 | AYN Odin 3 | CQ8725S (Snapdragon 8 Elite) |
 | Retroid Pocket Duo | CQ7790S |
+| Retroid Pocket 4 Pro | MediaTek Dimensity 1100 (MT8797Z) |
+
+The Retroid Pocket 4 Pro uses PServer, like the other Retroid devices, so no root is needed.
 
 Other devices with the same processor usually get them too. On any other device, start from **Stock** and create your own profiles.
 
 ## Install
 
-1. Download `ClusterTune-vX.Y.Z.apk` from the [latest release](https://github.com/AurelioB/ClusterTune/releases/latest).
+1. Download `ClusterTune-vX.Y.Z.apk` from the [latest release](https://github.com/gtaforever00/ClusterTune/releases/latest).
 2. Open it. Android may ask your browser or file manager for permission to install apps.
 
 Updating keeps your profiles and settings. ClusterTune can check for new versions itself: see **Settings → Updates**. To install them from the app, turn on **Install downloaded updates** there.
@@ -84,7 +87,7 @@ Not sure what to pick? If your device has the bundled profiles, start with **Med
 
 ### Auto Tune (experimental)
 
-Turn on **Enable autotune settings (experimental)** in Settings, then set a target FPS for a game in its **Auto Tune** tab. ClusterTune lowers CPU and GPU limits while the game keeps that frame rate, and raises them as soon as it falls short. For the best results, also cap the game's frame rate at the same value. See [Auto Tune](https://github.com/AurelioB/ClusterTune/wiki/Auto-Tune) for details and limits.
+Turn on **Enable autotune settings (experimental)** in Settings, then set a target FPS for a game in its **Auto Tune** tab. ClusterTune lowers CPU and GPU limits while the game keeps that frame rate, and raises them as soon as it falls short. For the best results, also cap the game's frame rate at the same value. See [Auto Tune](https://github.com/gtaforever00/ClusterTune/wiki/Auto-Tune) for details and limits.
 
 ## Automation apps and ADB
 
@@ -92,7 +95,7 @@ ClusterTune works with automation apps such as Tasker, MacroDroid, and Automate,
 
 Nothing can control ClusterTune without your approval. The first time an app or ADB tries, ClusterTune asks *Allow … to control ClusterTune?*. You can change your answers any time in **Settings → App access**.
 
-Guides: [Tasker plugin](https://github.com/AurelioB/ClusterTune/wiki/Tasker-Plugin) · [ADB command line](https://github.com/AurelioB/ClusterTune/wiki/Command-Line) · [all guides](https://github.com/AurelioB/ClusterTune/wiki)
+Guides: [Tasker plugin](https://github.com/gtaforever00/ClusterTune/wiki/Tasker-Plugin) · [ADB command line](https://github.com/gtaforever00/ClusterTune/wiki/Command-Line) · [all guides](https://github.com/gtaforever00/ClusterTune/wiki)
 
 ## Screenshots
 
@@ -115,9 +118,9 @@ Taken on an AYN Odin 3.
 * **Auto Tune stops while a game is open:** check its status card. Some firmware doesn't provide the frame-rate or GPU readings Auto Tune needs.
 * **Clocks look wrong in a performance overlay:** see the AYN Thor note above, and compare with CPU-Z.
 
-Still stuck? Open a [GitHub issue](https://github.com/AurelioB/ClusterTune/issues) with your device model, Android version, and whether you use PServer or root. **History → Share** creates a text file of recent changes and errors that you can attach. Please leave out private data.
+Still stuck? Open a [GitHub issue](https://github.com/gtaforever00/ClusterTune/issues) with your device model, Android version, and whether you use PServer or root. **History → Share** creates a text file of recent changes and errors that you can attach. Please leave out private data.
 
-Curious about what happens behind the scenes? [How ClusterTune works](https://github.com/AurelioB/ClusterTune/wiki/How-It-Works).
+Curious about what happens behind the scenes? [How ClusterTune works](https://github.com/gtaforever00/ClusterTune/wiki/How-It-Works).
 
 ## License and credits
 
@@ -128,6 +131,12 @@ Thanks to [Mau0x80](https://github.com/Mau0x80) for contributing and testing the
 The project was inspired by the [Odin 3 CPU Underclock](https://github.com/TheOldTaylor/Odin3-CPU-Underclock) scripts and the original idea shared by Reddit users [u/twoohfive205](https://www.reddit.com/user/twoohfive205/) and [u/JoaozaoS](https://www.reddit.com/user/JoaozaoS/).
 
 Want to build ClusterTune or contribute? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contributions
+
+This fork is maintained at [gtaforever00/ClusterTune](https://github.com/gtaforever00/ClusterTune). It adds Retroid Pocket 4 Pro support on the `feat/rp4pro-support` branch.
+
+ClusterTune was created by AurelioB and is developed in the [original repository](https://github.com/AurelioB/ClusterTune). Changes that apply to all devices, such as bug fixes and general features, are best proposed there so every fork can benefit. Please report issues with the original app there too. Fork-specific changes belong in this repository.
 
 ## AI assistance disclosure
 
