@@ -72,6 +72,25 @@ unverified: `docs/rp4pro-test-results.md`.
 - Keep changes small and separate so upstream updates merge easily. Keep the MIT
   `LICENSE` and `THIRD_PARTY_NOTICES`.
 
+## Releases
+
+Two GitHub releases, both built and signed by Actions (secrets: `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+
+- **Retroid Pocket 4 Pro beta** (`.github/workflows/beta.yml`): every push to
+  `feat/rp4pro-support` rebuilds it. There is one static `beta` prerelease: the workflow
+  moves the `beta` tag to the pushed commit and replaces the APK. The app version is
+  `<versionName>-<short sha>`, e.g. `0.1.0-6ddfbf0`. The updater ignores it (the tag is not a version).
+- **Retroid Pocket 4 Pro release** (`.github/workflows/release.yml`): started by hand with a
+  version tag that matches `versionName` in `app/build.gradle.kts`, on a commit that is on
+  `feat/rp4pro-support`. Each release gets a new tag; the updater reads these.
+
+      git tag -a v0.1.0 -m "Release v0.1.0" && git push origin v0.1.0
+
+- `versionCode` is 316 plus the commits since upstream `eaa4f55`, set by CI via
+  `APP_VERSION_CODE`, so it always rises and a release installs over a beta.
+- The key stays outside the repo. Losing it means users must uninstall to update.
+
 ## Build and test
 
 Needs Android SDK 34; Gradle provisions JDK 21 itself.
