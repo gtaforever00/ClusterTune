@@ -51,14 +51,15 @@ The restore did not depend on a mode change. In the Performance and High runs, `
 
 With `retro_min_cpu_freq` set to mode `444`, a root write was still accepted and Retroid still restored its value within about a second. This held in Standard, Performance and High. The mode stayed `444` throughout, so nothing changed it back. The writer ignores file mode, which fits the `dac_override` use in the SELinux audit log (SELinux is permissive). Upstream's minimum protection (removing write bits from `scaling_min_freq`) cannot stop this either. The original mode `644` and value were put back afterwards. *Measured. The cause of the bypass is inferred.*
 
-### 6a. Who writes it
+### 6a. Who restores it
 
-*Read-only, and partly inferred.*
+*Measured, with the conclusion inferred.*
 
-- The audit log shows `sh` processes in the `pservice` domain opening and writing `retro_min_cpu_freq` about every 14 s.
-- `com.retroidpocket.gameassistant` (system uid 1000, version 2.0) was denied a binder `call` to `pservice` in the log. It runs `ForegroundAppMonitorV4Service`, `AppConfigService` and `FloatingViewService`. `com.retroidpocket.rp3settings` also runs as system.
-- The Game Assistant is the likely source: it applies per-app performance settings through PServer. This is not proven.
-- Stopping it was not tested.
+- **Slow writes:** the audit log shows `sh` processes in the `pservice` domain opening and writing `retro_min_cpu_freq` about every 14 s. The Game Assistant (`com.retroidpocket.gameassistant`, system uid, runs `ForegroundAppMonitorV4Service` and `AppConfigService`) was denied a binder call to `pservice` in the log, so it is a candidate for these.
+- **Force-stop:** `am force-stop` left the Game Assistant running (pid unchanged), because it is a persistent system app. The restore still happened.
+- **Frozen app:** with `kill -STOP` on the Game Assistant (state `T`, resumed afterwards) the restore still happened within the next 0.5 s sample, and held for 20 s.
+- **Trace:** after a single write, the node read `15 15 15` at 0.06 s and `6 10 11` at 0.13 s. No new process appeared in a `ps` poll at each step, and the kernel log gained no new lines.
+- **Conclusion:** the fast restore is inside the kernel's PPM code. It is not the Game Assistant, and it is not a shell writing the node. The slow 14 s writes are a separate mechanism.
 
 ### 7. A mode change overrides existing caps
 
@@ -85,16 +86,60 @@ In Performance mode, re-applying a profile dropped the mins to the hardware valu
 
 The GPU cap (`custom_upbound_gpu_freq`) survived every mode switch. Retroid only changes the GPU floor (`custom_boost_gpu_freq`): index 32 (none) in Standard, 24 (512 MHz) in Performance and 0 (836 MHz) in High. A cap below the floor would hit the same clamp as the CPU, but this was not tested. *Measured for the cap and floors. The clamp is inferred.*
 
+### 12. The floors are released while the screen is off
+
+With the screen asleep (`mWakefulness=Asleep`) in Standard mode, `retro_min_cpu_freq` read `15 15 15` and `scaling_min_freq` read 500000. About 4 s after waking they were back at `6 10 11` and 1350000. A cap set through the hard user limit (quirk 14) stayed in place throughout. Uncapped speed was the same before and after sleeping. *Measured, in Standard mode only.*
+
+### 13. How the kernel's PPM is laid out
+
+*Read-only.*
+
+- `/proc/ppm/policy_status` lists 10 policies. Enabled: PTPOD, UT, FORCE_LIMIT, PWR_THRO, THERMAL, DLPT, HARD_USER_LIMIT and USER_LIMIT. Disabled: LCM_OFF and SYS_BOOST.
+- `retro_min_cpu_freq` is not a policy of its own. It sits in the policy directory, probably as part of the user-limit code.
+- The kernel's frequency tables (`dump_cluster_N_dvfs_table`) confirm the index numbers: index 0 is the highest frequency and 15 the lowest. Cluster 0 index 6 is 1350000, cluster 1 index 10 is 1335000 and index 6 is 1740000, cluster 2 index 11 is 1370000 and index 0 is 2600000.
+- The `userlimit_*` nodes change several times a second, so they look like live frequency requests, not stored limits. `scaling_min_freq` and `scaling_max_freq` did not change in an 8 s sample, and the actual frequency never went below the floors.
+- Priorities: UT, FORCE_LIMIT and PTPOD are 0, THERMAL, DLPT and PWR_THRO are 1, and USER_LIMIT and HARD_USER_LIMIT are 64.
+
+### 14. The hard user limit can cap below the floor, in Standard mode only
+
+`/proc/ppm/policy/hard_userlimit_max_cpu_freq` takes `<cluster> <kHz>` (clusters 0, 1 and 2 are policy0, 4 and 7). The kernel rounds the value to a frequency index. `<cluster> -1` removes the limit. `scaling_max_freq`, `scaling_cur_freq` and `cpuinfo_cur_freq` do not change, so the effect shows only in real speed. *Measured.*
+
+Standard mode, cluster 0, a pure-compute loop pinned to CPU 0 for 3 s (policy0 floor 1350000):
+
+| Hard cap | Iterations | Share of uncapped |
+|---|---|---|
+| none | 265k to 341k (4 runs) | 100% |
+| 1350000 | 221k | about 70% |
+| 1000000 | 162k, 163k | about 53% |
+| 500000 | 81.6k, 81.6k | about 27% (500000/2000000) |
+
+The speed scales with the cap, below the floor. The limit held for 15 s and across a screen-off cycle (quirk 12).
+
+In Performance and High modes the cap does nothing:
+
+| Mode | Cluster | Iterations with no cap, 1000000 and lowest cap |
+|---|---|---|
+| Performance | 0 | 297k, 298k, 297k |
+| Performance | 1 | 1.51M, 1.51M, 1.50M |
+| High | 0 | 342k, 339k, 344k |
+| High | 1 | 1.57M, 1.58M, 1.54M |
+
+`ut_fix_freq_idx` pins the clusters in those modes (quirk 10), and the UT policy has priority 0, above the user limit. That reason is inferred. Cluster 2 could not be tested: `taskset` returned `Invalid argument` for CPU 7 in both modes, so there is no result for it. The heat and long-session behaviour of the hard limit were not tested.
+
 ## What each quirk means for the fork
 
-- The Large bundled profile (policy0 1250000) cannot apply in Standard mode. Standard's floors set a lower bound for every cap: 1350000, 1335000 and 1370000.
+- The Large bundled profile (policy0 1250000) cannot apply in Standard mode through `scaling_max_freq`. Standard's floors set a lower bound for every such cap: 1350000, 1335000 and 1370000.
 - Any profile can lose a CPU cap on a mode switch. Reapplying after a switch restores it, except where the floor is the maximum (quirk 8).
-- A host-side workaround would have to write Retroid's own node repeatedly. It would fight Retroid's service and change what the modes mean, so none has been added.
+- Writing the floor node is futile (quirks 5 and 6). The hard user limit (quirk 14) is the only lever found. It works in Standard mode only, so a fix built on it would not help in Performance or High.
+- A hard-limit path would need its own readback, since sysfs does not show it, and it would have to be cleared on Stock and after a crash. None has been built.
 
 ## Not yet known
 
+- Whether the UT pin can be overridden in Performance and High.
+- The hard limit on cluster 2, and over long or hot sessions.
 - Why floors stay down after an apply in Performance and High but not in Standard.
-- What triggers the sub-second restore: a watcher, or a poll faster than the 14 s writes seen in the audit log. See quirk 6a.
+- Whether the slow 14 s writes come from the Game Assistant.
+- Whether the screen-off release (quirk 12) also happens in Performance and High.
 - Whether any of this happens in real games, or over long sessions.
 - How the GPU behaves when its cap is below its floor.
 - Whether other firmware versions behave the same.

@@ -106,14 +106,18 @@ Details: `docs/rp4pro-profile-tests.md`.
 - Raised CPU minimums are Retroid's quick-tile performance modes (`retro_min_cpu_freq`),
   not hardware. A cap below that floor is clamped, fails to apply or is overridden on a
   mode change. The GPU cap survived all modes.
-- No host fix possible: upstream already lowers minimums first, and Retroid restores
-  `retro_min_cpu_freq` within about 150 ms in Standard mode. Caps must be at or above the
-  floor (policy0 1350000, policy4 1335000, policy7 1370000).
+- Lowering the floor is futile: Retroid's kernel code restores it within about a second in
+  every mode, and `chmod` does not stop it. Upstream already lowers minimums first. Caps
+  through `scaling_max_freq` must be at or above the floor in Standard mode (policy0 1350000,
+  policy4 1335000, policy7 1370000).
+- The PPM `hard_userlimit_max_cpu_freq` node (`<cluster> <kHz>`) caps below the floor, but
+  only in Standard mode. Full list of quirks: `docs/rp4pro-cpu-mode-quirks.md`.
 
 ## Still unverified
 
 - Whether Retroid re-raises CPU floors in real games, and policy0/policy7 caps over long
   sessions.
+- Whether the UT pin in Performance and High modes can be overridden.
 - The GPU floor through the app (no slider).
 - What the three `gpu_utilization` numbers mean.
 
