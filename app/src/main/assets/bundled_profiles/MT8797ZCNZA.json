@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "socModel": "MT8797ZCNZA",
+  "profiles": [
+    {
+      "id": "bundled_mt8797zcnza_small",
+      "name": "Small Underclock",
+      "maxFrequencies": {
+        "0": 1725000,
+        "4": 2200000,
+        "7": 2292000
+      }
+    },
+    {
+      "id": "bundled_mt8797zcnza_medium",
+      "name": "Medium Underclock",
+      "maxFrequencies": {
+        "0": 1525000,
+        "4": 1855000,
+        "7": 1938000
+      }
+    },
+    {
+      "id": "bundled_mt8797zcnza_large",
+      "name": "Large Underclock",
+      "maxFrequencies": {
+        "0": 1250000,
+        "4": 1537000,
+        "7": 1632000
+      }
+    }
+  ]
+}

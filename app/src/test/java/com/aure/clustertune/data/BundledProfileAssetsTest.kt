@@ -33,6 +33,23 @@ class BundledProfileAssetsTest {
         }
     }
 
+    @Test fun `MT8797ZCNZA profiles use frequencies the Retroid Pocket 4 Pro advertises`() {
+        // scaling_available_frequencies read from a Retroid Pocket 4 Pro over ADB (docs/rp4pro-probe.md).
+        val advertised = mapOf(
+            0 to setOf(2000000, 1800000, 1725000, 1625000, 1525000, 1450000, 1350000, 1250000, 1075000, 1000000, 925000, 850000, 750000, 675000, 600000, 500000),
+            4 to setOf(2600000, 2507000, 2354000, 2200000, 1985000, 1855000, 1740000, 1624000, 1537000, 1451000, 1335000, 1162000, 1046000, 902000, 700000, 437000),
+            7 to setOf(2600000, 2529000, 2410000, 2292000, 2127000, 2032000, 1938000, 1820000, 1745000, 1632000, 1482000, 1370000, 1258000, 1108000, 921000, 659000),
+        )
+        val profiles = ProfileJsonCodec.parseShareProfiles(File("src/main/assets/bundled_profiles/MT8797ZCNZA.json").readText())
+        assertEquals(3, profiles.size)
+        profiles.forEach { profile ->
+            assertEquals(profile.name, advertised.keys, profile.maxFrequencies.keys)
+            profile.maxFrequencies.forEach { (id, value) ->
+                assertTrue("${profile.name}: $value kHz is not a CPU $id frequency", value in advertised.getValue(id))
+            }
+        }
+    }
+
     @Test fun `CQ7790S profiles use frequencies the Retroid Pocket Duo advertises`() {
         // scaling_available_frequencies read from a Retroid Pocket Duo (CQ7790S) over ADB.
         val advertised = mapOf(
