@@ -55,9 +55,16 @@ All with the host launched from the installed app. A cap that the kernel clamps 
 - The meaning of the three `gpu_utilization` numbers.
 - Why the first Stock apply once left the mins raised, which did not reproduce.
 
-## Possible fix
+## Lowering the floor does not work in Standard mode
 
-When a cap would fall below a policy's current minimum, lower the minimum first, then write the cap. This covers the Large profile and the High mode policy7 case. It cannot stop a later mode switch from raising a max, because that is Retroid's write. Not implemented.
+Upstream already lowers a minimum before it writes a cap, so that fix is not missing. On the device, in Standard mode:
+
+- Writing `500000` to policy0 `scaling_min_freq` leaves it at `1350000`. A cap of `1250000` then reads back `1350000`.
+- The floor comes from `/proc/ppm/policy/retro_min_cpu_freq`, which takes three space-separated indexes (`6 10 11` in Standard). Writing `15 15 15` is accepted and the mins drop to the hardware values.
+- Within about 150 ms Retroid puts `6 10 11` back and the mins return to 1350000, 1335000 and 1370000. A write stays only until Retroid's watcher reacts, so the floor cannot be held down.
+- All values were restored to what they were. The same test was not run in Performance or High mode, where floors did drop after an apply and stayed down for 60 s.
+
+A host fix that writes this node would fight Retroid's own service, so it was not implemented. In Standard mode a cap must be at or above the floor (policy0 1350000, policy4 1335000, policy7 1370000). The bundled Large profile (policy0 1250000) is below it and cannot apply.
 
 ## Device state afterwards
 

@@ -106,7 +106,9 @@ Details: `docs/rp4pro-profile-tests.md`.
 - Raised CPU minimums are Retroid's quick-tile performance modes (`retro_min_cpu_freq`),
   not hardware. A cap below that floor is clamped, fails to apply or is overridden on a
   mode change. The GPU cap survived all modes.
-- Not fixed yet: lower a minimum before writing a cap that falls below it.
+- No host fix possible: upstream already lowers minimums first, and Retroid restores
+  `retro_min_cpu_freq` within about 150 ms in Standard mode. Caps must be at or above the
+  floor (policy0 1350000, policy4 1335000, policy7 1370000).
 
 ## Still unverified
 
