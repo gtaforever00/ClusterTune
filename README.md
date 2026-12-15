@@ -138,6 +138,8 @@ This fork is maintained at [gtaforever00/ClusterTune](https://github.com/gtafore
 
 ClusterTune was created by AurelioB and is developed in the [original repository](https://github.com/AurelioB/ClusterTune). Changes that apply to all devices, such as bug fixes and general features, are best proposed there so every fork can benefit. Please report issues with the original app there too. Fork-specific changes belong in this repository.
 
+If you want to support ClusterTune, the original developer's [Ko-fi](https://ko-fi.com/J3J518XVKR) link stays the same so donations go to the original project. Thank you for creating an awesome app.
+
 ## AI assistance disclosure
 
 AI assistance was used while building this project. I reviewed the code throughout development and understand how the app works and what it does.
