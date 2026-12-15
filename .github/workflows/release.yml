@@ -1,5 +1,8 @@
 name: Release
 
+# Push a version tag from the fork's branch to build and publish a release:
+#   git tag -a v0.1.0 -m "Release v0.1.0" && git push origin v0.1.0
+# The tag must match versionName in app/build.gradle.kts.
 on:
   push:
     tags:
@@ -8,20 +11,63 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
-    name: Build signed release
+    name: Build and publish release
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag
+        id: version
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+
+          if [[ ! "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $tag must look like v1.2.3."
+            exit 1
+          fi
+
+          declared="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [[ "$declared" != "$version" ]]; then
+            echo "::error::Tag $tag does not match versionName $declared in app/build.gradle.kts."
+            exit 1
+          fi
+
+          git fetch origin feat/rp4pro-support
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/feat/rp4pro-support; then
+            echo "::error::$tag is not on feat/rp4pro-support."
+            exit 1
+          fi
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::A release for $tag already exists."
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Compute version code
+        run: |
+          # Upstream v1.5.0 was versionCode 316; count our commits on top of it.
+          echo "APP_VERSION_CODE=$((316 + $(git rev-list --count eaa4f55..HEAD)))" >> "$GITHUB_ENV"
 
       - name: Decode release keystore
         run: |
@@ -43,10 +89,10 @@ jobs:
 
       - name: Prepare release assets
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${{ steps.version.outputs.version }}"
           mkdir -p release
-          cp app/build/outputs/apk/release/app-release.apk "release/ClusterTune-v${version}.apk"
-          sha256sum "release/ClusterTune-v${version}.apk" > "release/ClusterTune-v${version}.apk.sha256"
+          cp app/build/outputs/apk/release/app-release.apk "release/ClusterTune-RP4Pro-v${version}.apk"
+          (cd release && sha256sum "ClusterTune-RP4Pro-v${version}.apk" > "ClusterTune-RP4Pro-v${version}.apk.sha256")
 
       - name: Create GitHub release
         run: |
@@ -55,8 +101,9 @@ jobs:
             release_flags+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" release/* \
-            --title "$GITHUB_REF_NAME" \
+            --title "Retroid Pocket 4 Pro release $GITHUB_REF_NAME" \
             --generate-notes \
+            --verify-tag \
             "${release_flags[@]}"
         env:
           GH_TOKEN: ${{ github.token }}

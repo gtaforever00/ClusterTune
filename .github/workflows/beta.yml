@@ -1,0 +1,91 @@
+name: Beta
+
+# Every push to the fork's branch rebuilds the single "beta" prerelease.
+# The beta tag moves to the pushed commit and the assets are replaced.
+on:
+  push:
+    branches:
+      - feat/rp4pro-support
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    name: Build and publish beta
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Compute version
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          # Upstream v1.5.0 was versionCode 316; count our commits on top of it.
+          echo "APP_VERSION_CODE=$((316 + $(git rev-list --count eaa4f55..HEAD)))" >> "$GITHUB_ENV"
+          echo "APP_VERSION_SUFFIX=-${short_sha}" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${short_sha}" >> "$GITHUB_ENV"
+
+      - name: Decode release keystore
+        run: |
+          mkdir -p "$RUNNER_TEMP/clustertune"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/clustertune/release.jks"
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Test
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/clustertune/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release
+          cp app/build/outputs/apk/release/app-release.apk release/ClusterTune-RP4Pro-beta.apk
+          (cd release && sha256sum ClusterTune-RP4Pro-beta.apk > ClusterTune-RP4Pro-beta.apk.sha256)
+
+      - name: Move beta tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f beta "$GITHUB_SHA"
+          git push --force origin refs/tags/beta
+
+      - name: Publish beta release
+        run: |
+          {
+            echo "Automatic beta build of \`${GITHUB_REF_NAME}\` at commit \`${SHORT_SHA}\` (${GITHUB_SHA})."
+            echo
+            echo "Built $(date -u +'%Y-%m-%d %H:%M UTC'). Replaced on every push; use a tagged release for stable builds."
+          } > notes.md
+          if gh release view beta >/dev/null 2>&1; then
+            gh release upload beta release/* --clobber
+            gh release edit beta --title "Retroid Pocket 4 Pro beta" --notes-file notes.md --prerelease
+          else
+            gh release create beta release/* \
+              --title "Retroid Pocket 4 Pro beta" \
+              --notes-file notes.md \
+              --prerelease \
+              --verify-tag
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
