@@ -57,6 +57,33 @@ class HostMediatekPpmTest {
         MediatekPpmPolicy("/cpu/policy4", table1.reversed()),
         MediatekPpmPolicy("/cpu/policy7", table2.reversed()),
     )
+    /** `cpufreq_oppidx` as captured on the device for MT_CPU_DVFS_LL; other clusters use placeholder voltages. */
+    private val oppIdxLl = """
+        [MT_CPU_DVFS_LL/0]
+        cpufreq_oppidx = 7
+        	0  (2000000, 85625)
+        	1  (1800000, 80000)
+        	2  (1725000, 77500)
+        	3  (1625000, 74375)
+        	4  (1525000, 73125)
+        	5  (1450000, 71875)
+        	6  (1350000, 70625)
+        	7  (1250000, 68750)
+        	8  (1075000, 66250)
+        	9  (1000000, 65000)
+        	10 (925000, 63750)
+        	11 (850000, 62500)
+        	12 (750000, 60625)
+        	13 (675000, 59375)
+        	14 (600000, 58125)
+        	15 (500000, 56250)
+    """.trimIndent()
+
+    private fun oppIdx(name: String, table: List<Long>, index: Int) =
+        "[$name]\ncpufreq_oppidx = $index\n" + table.withIndex().joinToString("\n") { (i, kHz) -> "\t$i  ($kHz, 50000)" }
+
+    private fun freqNode(i: Int) = MediatekPpmNodes.CPUFREQ_OPPIDX[i].replace("cpufreq_oppidx", "cpufreq_freq")
+
     private val max0 = "/cpu/policy0/scaling_max_freq"
     private val min0 = "/cpu/policy0/scaling_min_freq"
     private val max2 = "/cpu/policy7/scaling_max_freq"
@@ -113,6 +140,40 @@ class HostMediatekPpmTest {
         }
         val inactive = MediatekPpmFilesystem(kernel)
         assertEquals("1350000", inactive.read(min0)) // pass-through while unconfigured
+    }
+
+    @Test fun `parses the driver table and current index`() {
+        val (index, table) = MediatekPpmParsers.parseOppIdx(oppIdxLl)!!
+        assertEquals(7, index)
+        assertEquals(table0, table)
+        assertNull(MediatekPpmParsers.parseOppIdx("[MT_CPU_DVFS_LL/0]\ncpufreq_oppidx = 16\n\t0  (2000000, 1)\n\t1  (1800000, 1)"))
+        assertNull(MediatekPpmParsers.parseOppIdx("[x]\ncpufreq_oppidx = 0\n\t0  (1000, 1)\n\t2  (900, 1)"))
+        assertNull(MediatekPpmParsers.parseOppIdx("garbage"))
+    }
+
+    @Test fun `parses the driver clock and snaps it to the table`() {
+        assertEquals(1524500L, MediatekPpmParsers.parseDriverFreq("1524500 KHz"))
+        assertNull(MediatekPpmParsers.parseDriverFreq("garbage"))
+        assertEquals(1525000L, MediatekPpmParsers.nearest(table0, 1524500L))
+        assertEquals(659000L, MediatekPpmParsers.nearest(table2, 658750L))
+        assertEquals(1938000L, MediatekPpmParsers.nearest(table2, 1937000L))
+    }
+
+    @Test fun `current clock is the driver clock, not the cpufreq request that includes the OEM floor`() {
+        val fs = active(FakePpm())
+        // scaling_cur_freq reads 2600000 for policy7 and its request index is 0, but the driver runs 659 MHz.
+        assertEquals("1250000", fs.read("/cpu/policy0/scaling_cur_freq"))
+        assertEquals("700000", fs.read("/cpu/policy4/scaling_cur_freq"))
+        assertEquals("659000", fs.read("/cpu/policy7/scaling_cur_freq"))
+    }
+
+    @Test fun `current clock falls back to scaling_cur_freq when no driver node matches`() {
+        val kernel = FakePpm().also { it.values.remove(MediatekPpmNodes.CPUFREQ_OPPIDX[2]) }
+        val fs = active(kernel)
+        assertEquals("2600000", fs.read("/cpu/policy7/scaling_cur_freq"))
+        assertEquals("1250000", fs.read("/cpu/policy0/scaling_cur_freq"))
+        kernel.values[freqNode(0)] = "garbage"
+        assertEquals("1350000", fs.read("/cpu/policy0/scaling_cur_freq"))
     }
 
     @Test fun `no limit reads as the hardware range and hides the OEM floor`() {
@@ -259,6 +320,16 @@ class HostMediatekPpmTest {
             MediatekPpmNodes.dvfsTable(2) to table2.joinToString(" ", postfix = " "),
             "/cpu/policy0/scaling_min_freq" to "1350000",
             "/cpu/policy0/cpuinfo_max_freq" to "2000000",
+            "/cpu/policy0/scaling_cur_freq" to "1350000",
+            "/cpu/policy4/scaling_cur_freq" to "1740000",
+            "/cpu/policy7/scaling_cur_freq" to "2600000",
+            MediatekPpmNodes.CPUFREQ_OPPIDX[0] to oppIdxLl,
+            MediatekPpmNodes.CPUFREQ_OPPIDX[1] to oppIdx("MT_CPU_DVFS_L/4", table1, 14),
+            // The request index sticks at 0 on an idle cluster while the driver runs 659 MHz.
+            MediatekPpmNodes.CPUFREQ_OPPIDX[2] to oppIdx("MT_CPU_DVFS_B/7", table2, 0),
+            freqNode(0) to "1249500 KHz",
+            freqNode(1) to "699750 KHz",
+            freqNode(2) to "658750 KHz",
         )
         private val limits = mutableMapOf(0 to PpmLimit(-1, -1), 1 to PpmLimit(-1, -1), 2 to PpmLimit(-1, -1))
         private val tables = mapOf(0 to table0, 1 to table1, 2 to table2)

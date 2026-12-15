@@ -9,7 +9,9 @@ package com.aure.clustertune.root.host
  * policy that applies the pin is off. See docs/rp4pro-hard-limit-lock-tests.md.
  *
  * [MediatekPpmFilesystem] presents each policy's `scaling_max_freq` and `scaling_min_freq` as
- * those limits, in kHz, so the apply engine treats them like any other CPU node.
+ * those limits, in kHz, so the apply engine treats them like any other CPU node. It also presents
+ * `scaling_cur_freq` as the clock the MediaTek driver is running, because the cpufreq value
+ * includes Retroid's floor request and can read above the limit in force.
  */
 object MediatekPpmNodes {
     const val HARD_MAX = "/proc/ppm/policy/hard_userlimit_max_cpu_freq"
@@ -17,6 +19,16 @@ object MediatekPpmNodes {
     const val POLICY_STATUS = "/proc/ppm/policy_status"
     const val POLICY_LIST = "/proc/ppm/dump_policy_list"
     const val UT_POLICY = "PPM_POLICY_UT"
+
+    /**
+     * Per-cluster driver nodes. `cpufreq_oppidx` holds the frequency table (first line
+     * `cpufreq_oppidx = N`, then `<index>  (<kHz>, <voltage>)`) and identifies the cluster. Its
+     * index is the cpufreq request, which sticks at the floor on an idle cluster, so the clock
+     * comes from `cpufreq_freq` beside it (for example `1524500 KHz`).
+     */
+    val CPUFREQ_OPPIDX = listOf("LL", "L", "B").map { "/proc/cpufreq/MT_CPU_DVFS_$it/cpufreq_oppidx" }
+    const val OPPIDX_FILE = "cpufreq_oppidx"
+    const val FREQ_FILE = "cpufreq_freq"
 
     fun dvfsTable(cluster: Int) = "/proc/ppm/dump_cluster_${cluster}_dvfs_table"
 }
@@ -27,6 +39,9 @@ data class PpmLimit(val minIndex: Int, val maxIndex: Int)
 object MediatekPpmParsers {
     private val hardLimit = Regex("""^\s*(\d+):\s*min_freq_idx\s*=\s*(-?\d+),\s*max_freq_idx\s*=\s*(-?\d+)""")
     private val finalLimit = Regex("""^\s*cluster\s+(\d+):\s*\((-?\d+)\)\((-?\d+)\)""")
+    private val oppCurrent = Regex("""cpufreq_oppidx\s*=\s*(\d+)""")
+    private val driverFreq = Regex("""^\s*(\d+)""")
+    private val oppRow = Regex("""^\s*(\d+)\s+\((\d+),\s*\d+\)""")
     private val policy = Regex("""^\s*\[(\d+)]\s+(\w+):\s*(enabled|disabled)""")
 
     /** A cluster's frequencies in kHz, fastest first; null unless strictly descending. */
@@ -59,6 +74,32 @@ object MediatekPpmParsers {
         }
         return result
     }
+
+    /**
+     * The driver's frequency table (kHz, fastest first) and its current index from a
+     * `cpufreq_oppidx` node. Null unless the index is in a table of consecutive indexes from 0.
+     * Voltages in the table are ignored.
+     */
+    @JvmStatic
+    fun parseOppIdx(text: String): Pair<Int, List<Long>>? {
+        val current = oppCurrent.find(text)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        val rows = text.lineSequence().mapNotNull { line ->
+            oppRow.find(line)?.destructured?.let { (index, kHz) -> index.toInt() to kHz.toLong() }
+        }.toList()
+        if (rows.size < 2 || rows.withIndex().any { (i, row) -> row.first != i } || current !in rows.indices) return null
+        val table = rows.map { it.second }
+        if (table.any { it <= 0L } || table.zipWithNext().any { (a, b) -> a <= b }) return null
+        return current to table
+    }
+
+    /** The kHz in a `cpufreq_freq` node (`1524500 KHz`), or null. */
+    @JvmStatic
+    fun parseDriverFreq(text: String): Long? =
+        driverFreq.find(text)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0L }
+
+    /** The table entry nearest [kHz]; the driver reports a few hundred Hz below its table. */
+    @JvmStatic
+    fun nearest(table: List<Long>, kHz: Long): Long? = table.minByOrNull { Math.abs(it - kHz) }
 
     /** Index and state of the named policy in `policy_status`, or null when it is not listed. */
     @JvmStatic
@@ -94,12 +135,18 @@ class MediatekPpmPolicy(val directory: String, val frequenciesKHz: List<Long>)
  * - While any limit is set, the UT policy is turned off. Its pin in Performance and High modes
  *   otherwise overrides the hard limit. Once no limit remains it is turned back on.
  *
+ * - Reading `scaling_cur_freq` gives the driver's current clock when the matching
+ *   `cpufreq_freq` node under `/proc/cpufreq/MT_CPU_DVFS_<cluster>` is found by frequency table, snapped to the nearest
+ *   table entry; otherwise it passes through.
+ *
  * Every other path, and every path while unconfigured, passes straight through.
  */
 class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesystem {
     private class Config(
         val maxNodes: Map<String, MediatekPpmCluster>,
         val minNodes: Map<String, MediatekPpmCluster>,
+        /** `scaling_cur_freq` path to the driver clock node and the frequency table it is snapped to. */
+        val clockNodes: Map<String, Pair<String, List<Long>>>,
     )
 
     @Volatile private var config: Config? = null
@@ -130,9 +177,21 @@ class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesyst
             if (cluster.index !in final || matched.values.any { it.index == cluster.index }) return false
             matched[policy] = cluster
         }
+        val clockNodes = LinkedHashMap<String, Pair<String, List<Long>>>()
+        for (policy in policies) {
+            val frequencies = policy.frequenciesKHz.sortedDescending()
+            val node = MediatekPpmNodes.CPUFREQ_OPPIDX.singleOrNull { path ->
+                delegate.read(path)?.let(MediatekPpmParsers::parseOppIdx)?.second == frequencies
+            }
+            val clock = node?.replace(MediatekPpmNodes.OPPIDX_FILE, MediatekPpmNodes.FREQ_FILE)
+            if (clock != null && delegate.exists(clock)) {
+                clockNodes["${policy.directory}/scaling_cur_freq"] = clock to frequencies
+            }
+        }
         config = Config(
             maxNodes = matched.entries.associate { "${it.key.directory}/scaling_max_freq" to it.value },
             minNodes = matched.entries.associate { "${it.key.directory}/scaling_min_freq" to it.value },
+            clockNodes = clockNodes,
         )
         return true
     }
@@ -141,8 +200,17 @@ class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesyst
         val config = config ?: return delegate.read(path)
         config.maxNodes[path]?.let { return readMaximum(it) }
         config.minNodes[path]?.let { return readMinimum(it) }
+        config.clockNodes[path]?.let { (node, table) -> readDriverClock(node, table)?.let { return it } }
         return delegate.read(path)
     }
+
+    /**
+     * The frequency the driver is running, from its own table. `scaling_cur_freq` is the cpufreq
+     * request, which includes the OEM floor and can exceed the limit in force. Null falls back to it.
+     */
+    private fun readDriverClock(node: String, table: List<Long>): String? =
+        delegate.read(node)?.let(MediatekPpmParsers::parseDriverFreq)
+            ?.let { MediatekPpmParsers.nearest(table, it) }?.toString()
 
     private fun readMaximum(cluster: MediatekPpmCluster): String? {
         val limit = hardLimit(cluster) ?: return null
