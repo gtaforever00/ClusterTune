@@ -42,8 +42,10 @@ android {
         applicationId = "com.aure.clustertune"
         minSdk = 31
         targetSdk = 34
-        versionCode = 316
-        versionName = "1.5.0"
+        // CI sets these: the code counts commits since upstream v1.5.0 so it always
+        // rises, and the suffix marks beta builds, e.g. 0.1.0-6ddfbf0.
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 317
+        versionName = "0.1.0" + (System.getenv("APP_VERSION_SUFFIX") ?: "")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
