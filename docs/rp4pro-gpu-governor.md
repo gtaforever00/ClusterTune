@@ -10,7 +10,8 @@ floors across modes).
 
 - Measured: in Standard mode the GPU sat at 350 MHz (level 32) while 60-90% busy in Mario Kart 8.
   It rose only in brief spikes, usually when load reached about 90%.
-- Measured: Retroid's quick tile changes only the GPU floor (`gpu_cust_boost_freq`). In
+- Measured: of the GPU settings, Retroid's quick tile changes only the floor
+  (`gpu_cust_boost_freq`). It also raises CPU floors (`docs/rp4pro-cpu-mode-quirks.md`). In
   Performance mode (floor 512 MHz) clocks were higher under load and the frame rate rose, but the
   clock still rarely went above the floor.
 - Measured: none of the first seven GED tunables tried (see below) moved the clock.
@@ -20,6 +21,9 @@ floors across modes).
   about the same FPS as 50, for 24% less modelled GPU power than 50. See "Margin sweep".
 - Measured: Super Mario Sunshine (Dolphin) shows the same stuck clock at only about 50% load. There
   37 gave just 5% more FPS, and it took 60 to gain 40%. See "Second game".
+- Measured: Super Mario Bros. Wonder (Eden) held 30 FPS at every margin from 20 to 60 in
+  Standard mode, and about 59 FPS at every margin in Performance mode. The GPU clock is not its limit.
+  The CPU clock is the likely one. See "Third game".
 - Measured: a higher margin costs GPU power and energy per frame. It is a performance setting.
   Margins below 30 save power and lose FPS.
 - Measured: a load that saturates the GPU (3DMark Steel Nomad Light) reached 836 MHz in Standard
@@ -190,7 +194,7 @@ more apart.
 ![GPU clock, frame rate, modelled power and energy per frame by margin](rp4pro-gpu-margin-sweep.svg)
 
 Standard mode, floor 350 MHz, only `timer_base_dvfs_margin` changed. Two Mario Kart 8 loads here;
-the chart also shows the Super Mario Sunshine test below:
+the chart also shows the Super Mario Sunshine and Super Mario Bros. Wonder tests below:
 
 - **Demo races.** The game picks a random course for each title-screen demo, so whole runs cannot be
   compared. A script waited for each race to start and then tried all six margins inside it, 10 s
@@ -271,6 +275,65 @@ each with the first 4 s dropped. Same metrics as above.
 - Even at 836 MHz it did not reach 30 FPS, at 36% busy, so something other than GPU clock also
   limits it.
 
+### Third game: Super Mario Bros. Wonder
+
+Eden (`relWithDebInfo` build), Standard mode, floor 350 MHz, stopped on one dialogue box. Seven
+margins in shuffled blocks, four 14 s phases each with the first 4 s dropped. Same metrics as above.
+
+| Margin | Clock (MHz) | Time at 350 MHz | FPS | GPU power (W, modelled) | Power vs 30 | Energy per frame (mJ) | Busy |
+|---|---|---|---|---|---|---|---|
+| 20 | 377 | 63% | 30.3 | 0.54 | -3% | 18 | 73% |
+| 25 | 405 | 24% | 30.2 | 0.58 | +3% | 19 | 70% |
+| **30 (stock)** | 427 | 2% | 29.8 | 0.56 | | 19 | 63% |
+| 37 | 485 | 0% | 29.9 | 0.62 | +10% | 21 | 59% |
+| 45 | 572 | 0% | 29.9 | 0.73 | +29% | 24 | 54% |
+| 50 | 644 | 0% | 30.3 | 0.81 | +44% | 27 | 50% |
+| 60 | 820 | 0% | 30.1 | 1.08 | +91% | 36 | 40% |
+
+- Frames were about 33.3 ms apart, two 60 Hz refreshes, at stock. Nearly doubling the clock did not
+  change the frame rate, so the GPU clock is not what holds this scene at 30.
+- In Standard mode, going below stock did not save a measurable amount of power, and 60 nearly
+  doubled GPU power for no gain.
+
+#### Wonder in Performance mode
+
+The same sweep after switching to Performance with the quick tile, with the dialogue box closed and
+the player standing in the same place. Standard was measured again in this scene first (margins 30,
+37 and 60, three phases each): 30.3, 30.1 and 29.9 FPS, matching the table above.
+
+![Clock, frame rate, modelled power and energy per frame for Wonder in both modes](rp4pro-gpu-wonder-modes.svg)
+
+| Margin | Clock (MHz) | FPS | GPU power (W, modelled) | Power vs 30 | Energy per frame (mJ) | Busy |
+|---|---|---|---|---|---|---|
+| 20 | 669 | 58.6 | 1.30 | -19% | 22 | 76% |
+| 25 | 718 | 58.9 | 1.37 | -15% | 23 | 69% |
+| **30 (stock)** | 775 | 59.1 | 1.61 | | 27 | 68% |
+| 37 | 834 | 59.1 | 1.76 | +10% | 30 | 63% |
+| 45 | 835 | 59.1 | 1.78 | +11% | 30 | 64% |
+| 50 | 835 | 58.4 | 1.76 | +9% | 30 | 63% |
+| 60 | 836 | 58.9 | 1.81 | +13% | 31 | 65% |
+
+Minimum clocks in each mode (MHz):
+
+| Mode | GPU floor | policy0 | policy4 | policy7 |
+|---|---|---|---|---|
+| Standard | 350 | 1350 | 1335 | 1370 |
+| Performance | 512 | 1350 | 1740 | 2600 (its maximum) |
+
+- The GPU clock and its floor are not the limit. Standard at margin 60 ran the GPU at 813-820 MHz and
+  gave 30 FPS. Performance at margin 20 ran it at 669 MHz and gave 59.
+- The CPU floors are the other known difference, so the CPU is the likely limit. In Standard, policy7
+  read 1370 MHz in nearly every sample. CPU floors were not changed on their own, so this is not
+  proven, and it is not known whether policy4 or policy7 matters more.
+- Frame times step from about 33.3 ms to 16.7 ms, so a frame that just misses one 60 Hz refresh waits
+  for the next. That would explain why FPS does not move gradually.
+- About five seconds after switching back to Standard, FPS rose to 48-58 for a few seconds with the GPU
+  near 800 MHz, then returned to 30. It did so once more, briefly (42 FPS), in a three-minute trace.
+- In Performance mode a margin of 20 kept the frame rate within the noise for 19% less modelled GPU
+  power. Margins below 20 were not tried.
+- The temperature reading was about 64 C in Performance and 46 C in Standard. Modelled power covers
+  the GPU only, so the extra CPU power is not counted.
+
 ### Crashes
 
 - The `relWithDebInfo` Eden build crashed four times on Mario Kart 8 while loading, at 01:54,
@@ -292,8 +355,11 @@ each with the first 4 s dropped. Same metrics as above.
   (`docs/rp4pro-cpu-mode-quirks.md`).
 - `timer_base_dvfs_margin` raises the clock under load and leaves the floor alone. It writes no
   frequency or voltage. It is the best candidate for a ClusterTune setting, after the checks below. One
-  value does not suit every game, so it should be adjustable per app: about 37 suited Mario Kart 8
-  and 60 suited Super Mario Sunshine. 30 is stock, and 20-25 saves power.
+  value does not suit every game, so it should be adjustable per app: about 37 suited Mario Kart 8,
+  60 suited Super Mario Sunshine, and Super Mario Bros. Wonder gained nothing above 30 (stock).
+- Where the CPU is the limit, raise CPU floors instead. The margin can then go below 30 to save GPU
+  power: 20 kept about 59 FPS in Wonder in Performance mode. Where the GPU is the limit, a margin
+  below 30 costs FPS.
 - It drops to 350 MHz in light scenes, which a raised floor cannot do, so it may use less power than
   Performance mode for similar speed. That comparison was not run.
 
@@ -306,8 +372,9 @@ each with the first 4 s dropped. Same metrics as above.
 - Whether a ClusterTune GPU cap still holds with a raised margin.
 - Other values for the remaining tunables. Only the ones in the tables were tried.
 - High Performance mode (836 MHz floor) in a game.
-- Games other than Mario Kart 8 and Super Mario Sunshine, and emulators other than Eden and Dolphin.
-- Sunshine in normal play. Only one still dialogue scene was measured.
+- Other games, and emulators other than Eden and Dolphin.
+- Sunshine and Wonder in normal play. Only still scenes were measured.
+- Which CPU cluster Wonder needs, and the lowest CPU floor that keeps it at 60 FPS.
 - The meaning of the three `gpu_utilization` numbers. The first
   `gpu_utilization` number tracked the busy percentage and the third looked like idle (together 100).
 - Reading `/proc/gpufreq/gpufreq_var_dump` while racing.

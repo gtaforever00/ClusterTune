@@ -1,12 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-labelledby="ti de"><title id="ti">RP4 Pro GPU behaviour by timer_base_dvfs_margin</title><desc id="de">Clock, frame rate, modelled GPU power and energy per frame for margins 20 to 70 in two Mario Kart 8 loads and one Super Mario Sunshine scene. Values are in the tables of rp4pro-gpu-governor.md.</desc><rect width="1000" height="800" fill="#ffffff"/>
-<text x="40.0" y="36.0" font-size="20" fill="#191919" text-anchor="start" font-weight="600">The best margin depends on the game: about 37 for Mario Kart, 60 or more for Sunshine</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-labelledby="ti de"><title id="ti">RP4 Pro GPU behaviour by timer_base_dvfs_margin</title><desc id="de">Clock, frame rate, modelled GPU power and energy per frame for margins 20 to 70 in two Mario Kart 8 loads and one scene each in Super Mario Sunshine and Super Mario Bros. Wonder. Values are in the tables of rp4pro-gpu-governor.md.</desc><rect width="1000" height="800" fill="#ffffff"/>
+<text x="40.0" y="36.0" font-size="20" fill="#191919" text-anchor="start" font-weight="600">The best margin depends on the game, and Wonder gains nothing from a higher one</text>
 <text x="40.0" y="58.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Retroid Pocket 4 Pro, Eden and Dolphin, Standard mode, floor 350 MHz. Bars show ±1 standard error.</text>
-<line x1="40" y1="80" x2="62" y2="80" stroke="#257de0" stroke-width="2"/><circle cx="51" cy="80" r="4" fill="#257de0"/>
+<line x1="40" y1="80" x2="62" y2="80" stroke="#257de0" stroke-width="2"/><circle cx="51.0" cy="80.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <text x="70.0" y="84.5" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Mario Kart 8 parked</text>
-<line x1="260" y1="80" x2="282" y2="80" stroke="#f47230" stroke-width="2"/><circle cx="271" cy="80" r="4" fill="#f47230"/>
+<line x1="260" y1="80" x2="282" y2="80" stroke="#f47230" stroke-width="2"/><circle cx="271.0" cy="80.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <text x="290.0" y="84.5" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Mario Kart 8 demo races</text>
-<line x1="480" y1="80" x2="502" y2="80" stroke="#00b894" stroke-width="2"/><circle cx="491" cy="80" r="4" fill="#00b894"/>
-<text x="510.0" y="84.5" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Super Mario Sunshine dialogue</text>
+<line x1="480" y1="80" x2="502" y2="80" stroke="#00b894" stroke-width="2"/><circle cx="491.0" cy="80.0" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<text x="510.0" y="84.5" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Super Mario Sunshine</text>
+<line x1="700" y1="80" x2="722" y2="80" stroke="#f2a600" stroke-width="2"/><path d="M711.0 74.5l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<text x="730.0" y="84.5" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Super Mario Bros. Wonder</text>
 <text x="40.0" y="120.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Average GPU clock (MHz)</text>
 <line x1="70" y1="382.0" x2="470" y2="382.0" stroke="#b5b5b5"/>
 <text x="62.0" y="386.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0</text>
@@ -53,7 +55,7 @@
 <circle cx="270.0" cy="181.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="307.0" cy="181.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="381.1" cy="181.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="389.1" y="174.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">836</text>
+<text x="390.1" y="174.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">836</text>
 <polyline fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" points="158.9,252.0 181.1,238.7 195.9,235.0 210.7,217.0 233.0,206.3 307.0,182.6"/>
 <line x1="158.9" y1="257.8" x2="158.9" y2="246.2" stroke="#f47230" stroke-width="1.5"/>
 <circle cx="158.9" cy="252.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
@@ -80,7 +82,22 @@
 <circle cx="381.1" cy="199.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <line x1="455.2" y1="181.6" x2="455.2" y2="181.4" stroke="#00b894" stroke-width="1.5"/>
 <circle cx="455.2" cy="181.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="463.2" y="185.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">835</text>
+<text x="464.2" y="185.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">835</text>
+<polyline fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" points="84.8,291.6 121.9,284.8 158.9,279.5 210.7,265.5 270.0,244.6 307.0,227.4 381.1,185.3"/>
+<line x1="84.8" y1="292.5" x2="84.8" y2="290.7" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M84.8 286.1l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="121.9" y1="285.4" x2="121.9" y2="284.3" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M121.9 279.3l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="158.9" y1="279.9" x2="158.9" y2="279.2" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M158.9 274.0l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="210.7" y1="266.3" x2="210.7" y2="264.6" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M210.7 260.0l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="270.0" y1="245.9" x2="270.0" y2="243.4" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M270.0 239.1l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="307.0" y1="228.4" x2="307.0" y2="226.5" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M307.0 221.9l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="381.1" y1="185.7" x2="381.1" y2="185.0" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M381.1 179.8l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <text x="525.0" y="120.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Frames per second (GED)</text>
 <line x1="555" y1="382.0" x2="955" y2="382.0" stroke="#b5b5b5"/>
 <text x="547.0" y="386.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0</text>
@@ -127,7 +144,7 @@
 <circle cx="792.0" cy="191.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <line x1="866.1" y1="194.3" x2="866.1" y2="190.8" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="866.1" cy="192.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="874.1" y="196.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">47</text>
+<text x="875.1" y="196.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">47</text>
 <polyline fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" points="643.9,316.2 666.1,309.3 680.9,312.3 695.7,298.0 718.0,307.9 792.0,295.0"/>
 <line x1="643.9" y1="319.6" x2="643.9" y2="312.7" stroke="#f47230" stroke-width="1.5"/>
 <circle cx="643.9" cy="316.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
@@ -155,7 +172,23 @@
 <circle cx="866.1" cy="277.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <line x1="940.2" y1="273.1" x2="940.2" y2="272.1" stroke="#00b894" stroke-width="1.5"/>
 <circle cx="940.2" cy="272.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="948.2" y="276.6" font-size="12" fill="#191919" text-anchor="start" font-weight="400">27</text>
+<text x="949.2" y="276.6" font-size="12" fill="#191919" text-anchor="start" font-weight="400">27</text>
+<polyline fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" points="569.8,260.8 606.9,261.1 643.9,262.7 695.7,262.4 755.0,262.3 792.0,260.7 866.1,261.7"/>
+<line x1="569.8" y1="261.7" x2="569.8" y2="259.9" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M569.8 255.3l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="606.9" y1="262.2" x2="606.9" y2="260.0" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M606.9 255.6l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="643.9" y1="263.1" x2="643.9" y2="262.3" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M643.9 257.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="695.7" y1="262.8" x2="695.7" y2="262.0" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M695.7 256.9l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="755.0" y1="262.7" x2="755.0" y2="261.9" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M755.0 256.8l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="792.0" y1="261.7" x2="792.0" y2="259.7" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M792.0 255.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="866.1" y1="262.3" x2="866.1" y2="261.1" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M866.1 256.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<text x="875.1" y="256.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">30</text>
 <text x="40.0" y="450.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Modelled GPU power (W)</text>
 <line x1="70" y1="712.0" x2="470" y2="712.0" stroke="#b5b5b5"/>
 <text x="62.0" y="716.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.0</text>
@@ -205,7 +238,7 @@
 <circle cx="307.0" cy="522.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <line x1="381.1" y1="522.5" x2="381.1" y2="518.5" stroke="#257de0" stroke-width="1.5"/>
 <circle cx="381.1" cy="520.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="389.1" y="524.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.9</text>
+<text x="390.1" y="524.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.9</text>
 <polyline fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" points="158.9,628.0 181.1,616.1 195.9,615.8 210.7,593.5 233.0,588.9 307.0,556.0"/>
 <line x1="158.9" y1="635.2" x2="158.9" y2="620.8" stroke="#f47230" stroke-width="1.5"/>
 <circle cx="158.9" cy="628.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
@@ -233,7 +266,23 @@
 <circle cx="381.1" cy="627.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <line x1="455.2" y1="614.2" x2="455.2" y2="607.2" stroke="#00b894" stroke-width="1.5"/>
 <circle cx="455.2" cy="610.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="463.2" y="614.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.0</text>
+<text x="464.2" y="614.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.0</text>
+<polyline fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" points="84.8,657.6 121.9,653.7 158.9,655.7 210.7,649.9 270.0,639.5 307.0,630.9 381.1,604.4"/>
+<line x1="84.8" y1="659.0" x2="84.8" y2="656.1" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M84.8 652.1l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="121.9" y1="655.0" x2="121.9" y2="652.5" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M121.9 648.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="158.9" y1="658.0" x2="158.9" y2="653.4" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M158.9 650.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="210.7" y1="652.4" x2="210.7" y2="647.4" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M210.7 644.4l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="270.0" y1="641.2" x2="270.0" y2="637.7" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M270.0 634.0l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="307.0" y1="633.7" x2="307.0" y2="628.0" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M307.0 625.4l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<line x1="381.1" y1="607.7" x2="381.1" y2="601.1" stroke="#f2a600" stroke-width="1.5"/>
+<path d="M381.1 598.9l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<text x="390.1" y="598.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.1</text>
 <text x="525.0" y="450.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Modelled GPU energy per frame (mJ)</text>
 <line x1="555" y1="712.0" x2="955" y2="712.0" stroke="#b5b5b5"/>
 <text x="547.0" y="716.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0</text>
@@ -270,7 +319,7 @@
 <circle cx="755.0" cy="590.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="792.0" cy="592.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="866.1" cy="590.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="874.1" y="594.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">40</text>
+<text x="875.1" y="594.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">40</text>
 <polyline fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" points="643.9,558.9 666.1,553.7 680.9,546.3 695.7,542.7 718.0,512.7 792.0,496.9"/>
 <circle cx="643.9" cy="558.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="666.1" cy="553.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
@@ -286,5 +335,13 @@
 <circle cx="792.0" cy="637.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="866.1" cy="615.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 <circle cx="940.2" cy="600.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
-<text x="948.2" y="604.8" font-size="12" fill="#191919" text-anchor="start" font-weight="400">37</text>
+<text x="949.2" y="604.8" font-size="12" fill="#191919" text-anchor="start" font-weight="400">37</text>
+<polyline fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" points="569.8,658.1 606.9,654.2 643.9,655.4 695.7,649.7 755.0,639.3 792.0,631.7 866.1,604.6"/>
+<path d="M569.8 652.6l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<path d="M606.9 648.7l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<path d="M643.9 649.9l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<path d="M695.7 644.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<path d="M755.0 633.8l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<path d="M792.0 626.2l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
+<path d="M866.1 599.1l5.5 5.5l-5.5 5.5l-5.5 -5.5z" fill="#f2a600" stroke="#ffffff" stroke-width="2" paint-order="stroke"/>
 </svg>
