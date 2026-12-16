@@ -157,7 +157,7 @@ Tested on 2026-12-16 as root in Standard mode, with a kernel trace of the `cpu_f
 - **Effect:** in Super Mario Bros. Wonder, with FPSGO's headroom raised and CPU 4-6 kept awake, the scene ran at 33 to 37 FPS with the maximums stuck and 54 to 58 FPS without. Stock settings gave about 30 FPS either way.
 - **Cause in the app:** the telemetry behind the HUD and Auto Tune read every thermal zone on each sample. Auto Tune was not tested separately.
 - **Hard to see:** PPM reports no limit, the app showed full speed because it reads the hard limit, and `stat` shows no write because the kernel changes the value.
-- **Fix:** the host skips these zones (`HostTelemetryParsers.isUnsafeThermalZone`). It also puts stuck maximums back (`MediatekPpmFilesystem.repairRawMaximums`) when app detection connects, and 6 s and 20 s after the screen turns on. The fix has unit tests but has not been run on the device.
+- **Fix:** the host skips these zones (`HostTelemetryParsers.isUnsafeThermalZone`). It also puts stuck maximums back (`MediatekPpmFilesystem.repairRawMaximums`) when app detection connects, and 6 s and 20 s after the screen turns on. Checked on the device with beta `0.1.0-983ea37`, over the Wonder title screen: with the HUD open for over a minute there were no floor dips and the maximums stayed full. A bad zone was then read by hand to stick policy7 at 1370000. It stayed stuck for 10 s, and the app restored it after the next sleep and wake.
 - **Not covered:** another app or script that reads these zones while a game runs. Applying Stock or any profile repairs it.
 
 ## What each quirk means for the fork
