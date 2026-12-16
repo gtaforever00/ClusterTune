@@ -16,8 +16,10 @@ floors across modes).
 - Measured: none of the first seven GED tunables tried (see below) moved the clock.
 - Measured: raising `timer_base_dvfs_margin` from 30 to 50 does. In heavy scenes the mean clock went
   from 472 to 808 MHz with the floor still at 350 MHz. See "Follow-up".
-- Measured: about 37 is the best trade-off found. In demo races it gave 28% more FPS than stock and
+- Measured: the best margin depends on the game. In Mario Kart 8 it is about 37. In demo races it gave 28% more FPS than stock and
   about the same FPS as 50, for 24% less modelled GPU power than 50. See "Margin sweep".
+- Measured: Super Mario Sunshine (Dolphin) shows the same stuck clock at only about 50% load. There
+  37 gave just 5% more FPS, and it took 60 to gain 40%. See "Second game".
 - Measured: a higher margin costs GPU power and energy per frame. It is a performance setting.
   Margins below 30 save power and lose FPS.
 - Measured: a load that saturates the GPU (3DMark Steel Nomad Light) reached 836 MHz in Standard
@@ -187,7 +189,8 @@ more apart.
 
 ![GPU clock, frame rate, modelled power and energy per frame by margin](rp4pro-gpu-margin-sweep.svg)
 
-Standard mode, floor 350 MHz, only `timer_base_dvfs_margin` changed. Two loads:
+Standard mode, floor 350 MHz, only `timer_base_dvfs_margin` changed. Two Mario Kart 8 loads here;
+the chart also shows the Super Mario Sunshine test below:
 
 - **Demo races.** The game picks a random course for each title-screen demo, so whole runs cannot be
   compared. A script waited for each race to start and then tried all six margins inside it, 10 s
@@ -246,6 +249,28 @@ How it was measured:
 - Seven parked phases were dropped because the race reached its 10:00 limit and restarted.
 - The margin was restored to 30 and the 16 GED nodes read as they did at the start.
 
+### Second game: Super Mario Sunshine
+
+Dolphin, Standard mode, floor 350 MHz, stopped on one dialogue box so the picture never changed.
+ClusterTune's overlay was on with the Stock profile. Six margins in shuffled blocks, four 14 s phases
+each with the first 4 s dropped. Same metrics as above.
+
+| Margin | Clock (MHz) | Time at 350 MHz | FPS | FPS vs 30 | GPU power (W, modelled) | Energy per frame (mJ) | Busy |
+|---|---|---|---|---|---|---|---|
+| 30 (stock) | 350 | 100% | 18.7 | | 0.34 | 18 | 51% |
+| 37 | 374 | 69% | 19.6 | +5% | 0.38 | 20 | 52% |
+| 45 | 447 | 19% | 21.1 | +13% | 0.43 | 20 | 45% |
+| 50 | 509 | 2% | 21.9 | +17% | 0.54 | 25 | 47% |
+| **60** | 761 | 0% | 26.2 | **+40%** | 0.84 | 32 | 37% |
+| 70 | 835 | 0% | 27.4 | +46% | 1.01 | 37 | 36% |
+
+- Stock never left 350 MHz, although the game ran at 19 FPS against its 30 FPS target.
+- The margin has to suit the load. This scene keeps the GPU about half busy, so it sits below the
+  step-up point of about 63% that a margin of 37 sets.
+- 60 is the best trade-off here: 70 adds 5% FPS for 20% more modelled power.
+- Even at 836 MHz it did not reach 30 FPS, at 36% busy, so something other than GPU clock also
+  limits it.
+
 ### Crashes
 
 - The `relWithDebInfo` Eden build crashed four times on Mario Kart 8 while loading, at 01:54,
@@ -266,8 +291,9 @@ How it was measured:
 - The quick tile's mode raises the clock by raising the floor, and it also changes CPU floors
   (`docs/rp4pro-cpu-mode-quirks.md`).
 - `timer_base_dvfs_margin` raises the clock under load and leaves the floor alone. It writes no
-  frequency or voltage. It is the best candidate for a ClusterTune setting, after the checks below. Suggested
-  values: 37 for performance, 30 for stock, 20-25 to save power.
+  frequency or voltage. It is the best candidate for a ClusterTune setting, after the checks below. One
+  value does not suit every game, so it should be adjustable per app: about 37 suited Mario Kart 8
+  and 60 suited Super Mario Sunshine. 30 is stock, and 20-25 saves power.
 - It drops to 350 MHz in light scenes, which a raised floor cannot do, so it may use less power than
   Performance mode for similar speed. That comparison was not run.
 
@@ -280,8 +306,8 @@ How it was measured:
 - Whether a ClusterTune GPU cap still holds with a raised margin.
 - Other values for the remaining tunables. Only the ones in the tables were tried.
 - High Performance mode (836 MHz floor) in a game.
-- Games other than Mario Kart 8, and emulators other than Eden. The frame-time measurement may
-  be specific to how Eden submits and presents frames.
+- Games other than Mario Kart 8 and Super Mario Sunshine, and emulators other than Eden and Dolphin.
+- Sunshine in normal play. Only one still dialogue scene was measured.
 - The meaning of the three `gpu_utilization` numbers. The first
   `gpu_utilization` number tracked the busy percentage and the third looked like idle (together 100).
 - Reading `/proc/gpufreq/gpufreq_var_dump` while racing.
