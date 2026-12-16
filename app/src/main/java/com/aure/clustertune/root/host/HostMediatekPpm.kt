@@ -302,12 +302,24 @@ class MediatekPpmFilesystem(private val delegate: HostFilesystem) : HostFilesyst
      * example policy4 1500000 becomes 1740000 in High mode) and never lowers it again, so a stale
      * raw value would otherwise survive Stock. Best effort: the limit is already applied and
      * verified through the hard limit, so a refused write is not an error.
+     *
+     * Returns whether a stale value was replaced.
      */
-    private fun resetRawMaximum(path: String, cluster: MediatekPpmCluster) {
+    private fun resetRawMaximum(path: String, cluster: MediatekPpmCluster): Boolean {
         val hardware = cluster.hardwareMax.toString()
-        if (delegate.read(path)?.trim() == hardware) return
-        delegate.write(path, hardware)
+        val current = delegate.read(path)?.trim() ?: return false
+        return current != hardware && delegate.write(path, hardware)
     }
+
+    /**
+     * Puts back raw maximums that got stuck without a profile being applied, and returns how many.
+     * When Retroid's floor drops (screen off, or a read of a broken thermal zone), the raw maximum
+     * follows whatever temporary cap is in force, and the returning floor leaves it there. Reads of
+     * the maximum report the hard limit, so this state is otherwise invisible to the app. The hard
+     * limits themselves are not touched. See docs/rp4pro-cpu-mode-quirks.md, quirk 16.
+     */
+    fun repairRawMaximums(): Int =
+        config?.maxNodes.orEmpty().count { (path, cluster) -> resetRawMaximum(path, cluster) }
 
     /** Keeps UT off while any hard limit is set, and turns it back on once none is. */
     private fun reconcileUt(): Boolean {

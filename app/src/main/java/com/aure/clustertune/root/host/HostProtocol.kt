@@ -3,7 +3,7 @@ package com.aure.clustertune.root.host
 /** Private wire contract between ClusterTune and its persistent privileged host. */
 object HostProtocol {
     const val DESCRIPTOR = "com.aure.clustertune.root.host.IClusterTuneHost"
-    const val VERSION = 16
+    const val VERSION = 17
     const val SERVICE_PREFIX = "clustertune.host."
     const val PING = 1
     const val HOST_IDENTITY = 2
@@ -25,6 +25,7 @@ object HostProtocol {
     const val OBSERVE_APP_WINDOWS = 20
     const val STOP_OBSERVING_APP_WINDOWS = 21
     const val READ_RECENT_APPS = 22
+    const val REPAIR_CPU_MAXIMUMS = 23
     const val MAX_RECENT_APPS = 512
 
     const val APP_WINDOWS_DESCRIPTOR = "com.aure.clustertune.root.host.IAppWindowsCallback"

@@ -61,6 +61,13 @@ class AppDetectionService : Service() {
     private var lastObservation: HostAppObservation? = null
     private var displayConfiguration: List<Triple<Int, Int, Float>> = emptyList()
     private val reconnect = Runnable { connect() }
+    private val repairCpuMaximums = Runnable {
+        scope.launch {
+            container.hostClient.repairCpuMaximums()
+                .onSuccess { if (it > 0) Log.i(TAG, "Restored $it stuck CPU maximums") }
+                .onFailure { Log.w(TAG, "Could not check for stuck CPU maximums", it) }
+        }
+    }
     private val firstObservationTimeout = Runnable {
         if (!destroyed && lastObservation == null) disconnected(IllegalStateException("App detection did not respond"))
     }
@@ -73,6 +80,8 @@ class AppDetectionService : Service() {
             }
             if (interactive != null && interactive != screenInteractive) {
                 screenInteractive = interactive
+                handler.removeCallbacks(repairCpuMaximums)
+                if (interactive) WAKE_REPAIR_DELAYS_MS.forEach { handler.postDelayed(repairCpuMaximums, it) }
                 recordEvent(
                     if (interactive) HistoryEventType.WAKE else HistoryEventType.SLEEP,
                     if (interactive) "Device awake" else "Device sleeping",
@@ -193,6 +202,7 @@ class AppDetectionService : Service() {
         if (!AppDetectionState.status.value.available) {
             Log.i(TAG, "App detection connected")
             container.historyLogger.recovered("app-detection")
+            handler.post(repairCpuMaximums)
             recordEvent(HistoryEventType.SERVICE, "App detection connected", "App profiles can follow visible apps.")
         }
         connectionAttemptLogged = false
@@ -294,6 +304,11 @@ class AppDetectionService : Service() {
     companion object {
         private const val TAG = "AppDetection"
         private const val EXTRA_RETRY = "retry"
+        /**
+         * The Retroid Pocket 4 Pro restores its CPU floor about 4 s after wake, and that is when a
+         * maximum gets stuck. The second check covers a slow wake.
+         */
+        private val WAKE_REPAIR_DELAYS_MS = longArrayOf(6_000L, 20_000L)
         fun start(context: Context, retry: Boolean = false) {
             ContextCompat.startForegroundService(context, Intent(context, AppDetectionService::class.java)
                 .putExtra(EXTRA_RETRY, retry))

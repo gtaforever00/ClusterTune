@@ -419,6 +419,8 @@ class ClusterTuneHostClient(
         writer = { p -> writeApplyRequest(p, request) },
         reader = ::readStatePayload,
     )
+    /** Restores CPU maximums the kernel left stuck; returns how many. Always 0 off MediaTek PPM devices. */
+    fun repairCpuMaximums(): Result<Int> = call(HostProtocol.REPAIR_CPU_MAXIMUMS) { it.readInt() }
     fun stop(): Result<Unit> = call(HostProtocol.STOP) { Unit }.also { if (it.isSuccess) detach() }
     private fun <T> call(code: Int, reader: (Parcel) -> T): Result<T> = call(code, {}, reader)
     private fun <T> call(

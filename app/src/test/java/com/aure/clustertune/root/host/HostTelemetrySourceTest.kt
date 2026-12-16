@@ -319,17 +319,33 @@ class HostTelemetrySourceTest {
         assertEquals(300, sample.gpuBusyPermille)
     }
 
+    @Test
+    fun `broken Retroid thermal zones are never read`() {
+        // Every zone type on the Retroid Pocket 4 Pro; the second list returned -127000.
+        val working = listOf("mtktsbattery", "mtktsAP", "mtktsbtsmdpa", "mtktsbtsnrpa", "mtktscpu", "mtktspmic", "mtktswmt", "battery")
+        val broken = listOf("mtktspa", "mtktscharger") + (0..12).filter { it != 2 }.map { "tzimgs$it" }
+        val paths = (working + broken).associateWith { "/thermal/$it/temp" }
+        val fs = FakeFs((paths.values.associateWith { "45000" } + ("/proc/stat" to "cpu 10 0 0 90 0 0 0 0")).toMutableMap())
+        val source = source(RecordingRunner { success("") }, FakeClock(1_000L), fs, thermalZones = paths.toList())
+
+        val readings = source.sample().thermal
+
+        assertEquals(working, readings.map { it.type })
+        broken.forEach { assertFalse(it, paths.getValue(it) in fs.reads) }
+    }
+
     private fun source(
         runner: HostCommandRunner,
         clock: HostMonotonicClock,
         fs: HostFilesystem = FakeFs(mutableMapOf("/proc/stat" to "cpu 10 0 0 90 0 0 0 0")),
         capabilities: HostCapabilities = HostCapabilities(emptyList(), null),
+        thermalZones: List<Pair<String, String>> = emptyList(),
     ) = SystemHostTelemetrySource(
         fs = fs,
         hostCapabilities = capabilities,
         runner = runner,
         clock = clock,
-        thermalZones = emptyList(),
+        thermalZones = thermalZones,
         dumpsys = "/bin/true",
     )
 
@@ -361,7 +377,11 @@ class HostTelemetrySourceTest {
     private class FakeFs(
         private val values: MutableMap<String, String>,
     ) : HostFilesystem {
-        override fun read(path: String): String? = values[path]
+        val reads = mutableListOf<String>()
+        override fun read(path: String): String? {
+            reads += path
+            return values[path]
+        }
         override fun write(path: String, value: String): Boolean = false
         override fun mode(path: String): Int? = null
         override fun chmod(path: String, mode: Int): Boolean = false

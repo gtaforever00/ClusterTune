@@ -607,6 +607,13 @@ public final class ClusterTuneHostEntry {
                             writeStatePayload(reply, discovered);
                             return true;
                         }
+                        case HostProtocol.REPAIR_CPU_MAXIMUMS: {
+                            ensureCapabilities();
+                            int repaired = ppmFilesystem.repairRawMaximums();
+                            header(reply, true);
+                            reply.writeInt(repaired);
+                            return true;
+                        }
                         case HostProtocol.STOP: {
                             stopTelemetry(
                                     HostTelemetrySessionStatus.STOPPED,

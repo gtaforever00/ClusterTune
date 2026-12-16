@@ -285,6 +285,17 @@ object HostTelemetryParsers {
         return ((busy.coerceIn(0L, total) * 1000L) / total).toInt()
     }
 
+    private val unsafeThermalZone = Regex("tzimgs\\d+|mtktspa|mtktscharger")
+
+    /**
+     * MediaTek zones whose `temp` must never be read. On the Retroid Pocket 4 Pro they have no
+     * working sensor (-127000), and each read makes the kernel drop Retroid's CPU floor for a
+     * moment, which can leave the CPU maximums stuck at the floor. `tzimgs2` works but only repeats
+     * the PMIC temperature, so the whole family is skipped. Reading `type` is safe.
+     * See docs/rp4pro-cpu-mode-quirks.md, quirk 16.
+     */
+    fun isUnsafeThermalZone(type: String): Boolean = unsafeThermalZone.matches(type)
+
     fun thermalMilliCelsius(text: String): Long? {
         val value = text.trim().toLongOrNull() ?: return null
         if (value !in -200_000L..300_000L) return null
@@ -382,7 +393,9 @@ class SystemHostTelemetrySource(
         parent?.let { HostTelemetryParsers.cpuList(fs.read(File(it, "related_cpus").path).orEmpty()) }.orEmpty()
     }
     private val gpuBusyNode = resolveGpuBusyNode(hostCapabilities.gpu)
-    private val thermalNodes = (thermalZones ?: discoverThermalZones()).take(HostProtocol.MAX_THERMAL_READINGS)
+    private val thermalNodes = (thermalZones ?: discoverThermalZones())
+        .filterNot { (type, _) -> HostTelemetryParsers.isUnsafeThermalZone(type) }
+        .take(HostProtocol.MAX_THERMAL_READINGS)
     private var packageName: String? = null
     private var targetFps: Int = 0
     private var frameLayer: String? = null
@@ -693,7 +706,6 @@ class SystemHostTelemetrySource(
         }
         return (values.filter { it.third } + values.filterNot { it.third })
             .distinctBy { it.first to it.second }
-            .take(HostProtocol.MAX_THERMAL_READINGS)
             .map { it.first to it.second }
     }
 }

@@ -246,6 +246,35 @@ class HostMediatekPpmTest {
         assertEquals(PpmLimit(-1, -1), kernel.limit(1))
     }
 
+    @Test fun `repair restores only stuck raw maximums and keeps the hard limits`() {
+        val kernel = FakePpm()
+        val fs = active(kernel)
+        assertTrue(fs.write("/cpu/policy4/scaling_max_freq", "2200000"))
+        // Captured on the device after the Performance HUD read the broken thermal zones.
+        kernel.values["/cpu/policy4/scaling_max_freq"] = "1335000"
+        kernel.values["/cpu/policy7/scaling_max_freq"] = "1370000"
+        kernel.order.clear()
+
+        assertEquals(2, fs.repairRawMaximums())
+
+        assertEquals(
+            listOf("/cpu/policy4/scaling_max_freq" to "2600000", "/cpu/policy7/scaling_max_freq" to "2600000"),
+            kernel.order,
+        )
+        assertEquals(PpmLimit(-1, 3), kernel.limit(1))
+        assertEquals(0, fs.repairRawMaximums())
+    }
+
+    @Test fun `repair does nothing when inactive or refused`() {
+        val kernel = FakePpm()
+        kernel.values["/cpu/policy7/scaling_max_freq"] = "1370000"
+        assertEquals(0, MediatekPpmFilesystem(kernel).repairRawMaximums())
+        assertTrue(kernel.order.isEmpty())
+        val fs = active(kernel)
+        kernel.refuseRawWrites = true
+        assertEquals(0, fs.repairRawMaximums())
+    }
+
     @Test fun `UT stays off while any cluster still has a limit`() {
         val kernel = FakePpm()
         val fs = active(kernel)
