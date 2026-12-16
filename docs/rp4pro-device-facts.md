@@ -25,6 +25,27 @@ Test results (limits, profiles, performance modes) are in the other `docs/rp4pro
   the hardware limits, governor `schedutil`.
 - MediaTek PPM (`/proc/ppm`) is enabled, with thermal and user-limit policies active.
 
+## Thermal zones
+
+**Never read `temp` on the zones marked "no".** Each read can leave the CPU maximums stuck low
+([quirk 16](rp4pro-cpu-mode-quirks.md)). Don't loop over `/sys/class/thermal/thermal_zone*/temp`.
+Read on 2026-12-16; `type` is safe on all of them.
+
+| Zone | Type | Safe to read |
+|---|---|---|
+| 0 | `mtktsbattery` | yes |
+| 1 | `mtktsAP` (board) | yes |
+| 2, 3 | `mtktsbtsmdpa`, `mtktsbtsnrpa` | yes |
+| 4 | `mtktscpu` (CPU, use this one) | yes |
+| 5 | `mtktspa` | **no**, returns -127000 |
+| 6 | `mtktspmic` | yes |
+| 7 | `mtktswmt` | yes |
+| 8, 9 | `tzimgs0`, `tzimgs1` | **no**, returns -127000 |
+| 10 | `tzimgs2` (same value as `mtktspmic`) | yes, but the app skips it |
+| 11 to 20 | `tzimgs3` to `tzimgs12` | **no**, returns -127000 |
+| 21 | `battery` | yes |
+| 22 | `mtktscharger` | **no**, returns -127000 |
+
 ## GPU
 
 - No KGSL, and `/sys/class/devfreq` is empty: upstream can't detect this GPU.

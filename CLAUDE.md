@@ -63,6 +63,9 @@ unverified: `docs/rp4pro-test-results.md`.
 ## Working rules
 
 - Probe read-only before writing anything. Never guess node paths or frequencies.
+- Never read `temp` on the thermal zones `tzimgs*`, `mtktspa` or `mtktscharger`, and never loop
+  over every thermal zone: it can leave the CPU maximums stuck low (quirk 16 in
+  `docs/rp4pro-cpu-mode-quirks.md`). `thermal_zone4` is the CPU temperature.
 - Ask before the first write to any frequency node on the device. Record the original
   value and know how to restore it.
 - Change frequency limits only. Never write voltages or disable thermal protection.

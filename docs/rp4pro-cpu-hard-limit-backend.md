@@ -31,6 +31,7 @@ same paths and get kHz values back.
 | Read max | The limit in force (see readback), or the hardware maximum when none is set |
 | Read min | The hard minimum, or the hardware minimum when none is set |
 | After a max write | Set the real `scaling_max_freq` to the hardware maximum if it differs, so a raw max that Retroid raised in another mode cannot stay behind ([quirk 15](rp4pro-cpu-mode-quirks.md)). Best effort: a refused write does not fail the apply |
+| After wake, and when app detection connects | Set any stuck real `scaling_max_freq` back to the hardware maximum ([quirk 16](rp4pro-cpu-mode-quirks.md)). The hard limits are not touched |
 | After any limit write | Turn the UT policy off while any limit is set, and on once none is |
 
 ## Why these decisions

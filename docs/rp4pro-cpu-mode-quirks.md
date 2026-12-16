@@ -136,7 +136,33 @@ Tested on 2026-12-15 as root. In Standard mode policy4's `scaling_max_freq` was 
 - Whether a raised raw max limits the CPU is not measured. The `Final limit` readout alternated between no limit and a low cap while it was stale, unexplained.
 - The fork now sets the raw `scaling_max_freq` to the hardware maximum whenever it applies a maximum (Stock or a profile), best effort, so a stale value cannot survive. See [hard limit backend](rp4pro-cpu-hard-limit-backend.md).
 
+### 16. Reading a broken thermal sensor, or sleeping, can leave the CPU maximums stuck low
+
+Tested on 2026-12-16 as root in Standard mode, with a kernel trace of the `cpu_frequency_limits` event. *Measured, except where noted.*
+
+**Do not read `temp` on these zones:** `tzimgs0`, `tzimgs1`, `tzimgs3` to `tzimgs12`, `mtktspa` and `mtktscharger`. All 14 return -127000. Reading their `type` is safe. Zone numbers are in [device facts](rp4pro-device-facts.md#thermal-zones).
+
+1. Each read of one of those zones drops Retroid's CPU floor for a moment. Every zone was read alone, twice: the 14 gave 28 dips, the other 9 zones gave none. Why the kernel does this is not known.
+2. While the floor is down, `scaling_max_freq` follows the temporary cap in force. That is FPSGO's on CPU 0-6 during a game, and 659000 from `core_ctl` on CPU 7 when it is parked.
+3. When the floor returns, a maximum below it is raised to the floor and stays there, as in quirk 15. All three clusters can end at 1350000, 1335000 and 1370000, which leaves the CPU no room to scale up.
+
+| Action | Maximums stuck? |
+|---|---|
+| ClusterTune Performance HUD opened over a game | Yes, within 2 s, all three clusters. They stayed stuck after it closed |
+| Screen off, then on | Yes, policy7 at 1370000, 2 of 2 times. Screen off drops the floor (quirk 12) |
+| A script that read every thermal zone | Yes |
+| 31 mode switches, 42 profile applies, about 100 mixed switches | No |
+| 40 minutes in a still game scene | No |
+
+- **Effect:** in Super Mario Bros. Wonder, with FPSGO's headroom raised and CPU 4-6 kept awake, the scene ran at 33 to 37 FPS with the maximums stuck and 54 to 58 FPS without. Stock settings gave about 30 FPS either way.
+- **Cause in the app:** the telemetry behind the HUD and Auto Tune read every thermal zone on each sample. Auto Tune was not tested separately.
+- **Hard to see:** PPM reports no limit, the app showed full speed because it reads the hard limit, and `stat` shows no write because the kernel changes the value.
+- **Fix:** the host skips these zones (`HostTelemetryParsers.isUnsafeThermalZone`). It also puts stuck maximums back (`MediatekPpmFilesystem.repairRawMaximums`) when app detection connects, and 6 s and 20 s after the screen turns on. The fix has unit tests but has not been run on the device.
+- **Not covered:** another app or script that reads these zones while a game runs. Applying Stock or any profile repairs it.
+
 ## What each quirk means for the fork
+
+- Never read every thermal zone in a loop, in the app or in a test script (quirk 16). Check the raw `scaling_max_freq` values before trusting a CPU or GPU test.
 
 - The Large bundled profile (policy0 1250000) cannot apply in Standard mode through `scaling_max_freq`. Standard's floors set a lower bound for every such cap: 1350000, 1335000 and 1370000.
 - Any profile can lose a CPU cap on a mode switch. Reapplying after a switch restores it, except where the floor is the maximum (quirk 8).
