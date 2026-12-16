@@ -16,6 +16,10 @@ floors across modes).
 - Measured: none of the first seven GED tunables tried (see below) moved the clock.
 - Measured: raising `timer_base_dvfs_margin` from 30 to 50 does. In heavy scenes the mean clock went
   from 472 to 808 MHz with the floor still at 350 MHz. See "Follow-up".
+- Measured: about 37 is the best trade-off found. In demo races it gave 28% more FPS than stock and
+  about the same FPS as 50, for 24% less modelled GPU power than 50. See "Margin sweep".
+- Measured: a higher margin costs GPU power and energy per frame. It is a performance setting.
+  Margins below 30 save power and lose FPS.
 - Measured: a load that saturates the GPU (3DMark Steel Nomad Light) reached 836 MHz in Standard
   mode, so the governor does scale. It just does not scale for a game at 60-90% load.
 - Likely, not proven: GED's load-based fallback is in charge for this game, and its default
@@ -179,6 +183,69 @@ more apart.
 - All three nodes were restored, and 16 GED nodes read the same as before the test.
   Nothing rewrote the values during a phase.
 
+### Margin sweep: finding the best value
+
+![GPU clock, frame rate, modelled power and energy per frame by margin](rp4pro-gpu-margin-sweep.svg)
+
+Standard mode, floor 350 MHz, only `timer_base_dvfs_margin` changed. Two loads:
+
+- **Demo races.** The game picks a random course for each title-screen demo, so whole runs cannot be
+  compared. A script waited for each race to start and then tried all six margins inside it, 10 s
+  each with the first 3 s dropped. The order was balanced so each margin had every time slot twice
+  over 12 races. All 72 slices fell inside a race.
+- **Parked.** Time Trial on Mario Kart Stadium, standing at the start line, in shuffled blocks of
+  15 s with the first 4 s dropped. This scene repeats closely but is lighter and runs faster.
+
+Demo races, 12 slices per margin. Brackets are 95% bootstrap intervals over races:
+
+| Margin | Clock (MHz) | FPS | FPS vs 30 | GPU power (W, modelled) | Power vs 30 | Energy per frame (mJ) |
+|---|---|---|---|---|---|---|
+| 30 (stock) | 542 | 16.5 | | 0.84 | | 51 |
+| 33 | 597 | 18.2 | +10% [0, 23] | 0.96 | +14% [-4, 35] | 53 |
+| 35 | 613 | 17.4 | +6% [-6, 18] | 0.96 | +15% [-3, 35] | 55 |
+| **37** | 688 | 21.0 | **+28%** [16, 39] | 1.19 | +41% [23, 63] | 56 |
+| 40 | 732 | 18.5 | +13% [3, 22] | 1.23 | +46% [31, 67] | 66 |
+| 50 | 831 | 21.7 | +32% [21, 44] | 1.56 | +86% [56, 118] | 72 |
+
+Parked:
+
+| Margin | Phases | Clock (MHz) | FPS | GPU power (W, modelled) | Energy per frame (mJ) |
+|---|---|---|---|---|---|
+| 20 | 5 | 437 | 32.2 | 0.70 | 22 |
+| 25 | 2 | 592 | 38.9 | 1.05 | 27 |
+| 30 (stock) | 7 | 719 | 43.2 | 1.39 | 32 |
+| 32 | 4 | 745 | 43.7 | 1.47 | 34 |
+| 33 | 3 | 769 | 48.3 | 1.50 | 31 |
+| 34 | 3 | 799 | 45.4 | 1.70 | 37 |
+| 35 | 5 | 821 | 46.9 | 1.85 | 39 |
+| 36 | 4 | 820 | 45.8 | 1.77 | 39 |
+| 38 | 3 | 827 | 46.8 | 1.89 | 40 |
+| 40 | 5 | 835 | 46.4 | 1.87 | 40 |
+| 45 | 5 | 836 | 47.1 | 1.91 | 40 |
+| 50 | 5 | 836 | 47.5 | 1.90 | 40 |
+| 60 | 5 | 836 | 47.4 | 1.92 | 40 |
+
+Reading it:
+
+- The clock rises steadily with the margin in both loads. The FPS figures for races are noisier,
+  because the picture changes between slices.
+- 37 beat 35 by 21% FPS [9, 35]. Against 50 it was -3% [-13, 6], with 24% less power [15, 33].
+- 37 is a region, not an exact optimum. It scored above 40 at a lower clock, which is partly luck:
+  going by clock alone, the gain over stock would be about 16% at 37 and 21% at 40. Treat 37-40 as
+  the useful range.
+- Parked, FPS levels off at about 35 and the clock reaches its maximum at about 40.
+- Stock behaviour varies by scene. At 30 these races averaged 542 MHz and spent 9% of the time at
+  350 MHz, while the runs above stayed at 350 MHz. Parked, stock already reached 719 MHz.
+
+How it was measured:
+
+- Clock is time-weighted from `opp_logs`. FPS is GED's own count from `ged_kpi`.
+- Power is modelled, not measured: the `gpu_power` figure for each level in
+  `/proc/gpufreq/gpufreq_opp_dump`, weighted by time at that level and multiplied by average load.
+  It covers the GPU only. The device was on USB, so battery current was not usable.
+- Seven parked phases were dropped because the race reached its 10:00 limit and restarted.
+- The margin was restored to 30 and the 16 GED nodes read as they did at the start.
+
 ### Crashes
 
 - The `relWithDebInfo` Eden build crashed four times on Mario Kart 8 while loading, at 01:54,
@@ -199,14 +266,18 @@ more apart.
 - The quick tile's mode raises the clock by raising the floor, and it also changes CPU floors
   (`docs/rp4pro-cpu-mode-quirks.md`).
 - `timer_base_dvfs_margin` raises the clock under load and leaves the floor alone. It writes no
-  frequency or voltage. It is the best candidate for a ClusterTune setting, after the checks below.
+  frequency or voltage. It is the best candidate for a ClusterTune setting, after the checks below. Suggested
+  values: 37 for performance, 30 for stock, 20-25 to save power.
+- It drops to 350 MHz in light scenes, which a raised floor cannot do, so it may use less power than
+  Performance mode for similar speed. That comparison was not run.
 
 ## Not tested
 
-- `timer_base_dvfs_margin` values other than 30 and 50. About 40 may save power.
-- Whether a margin of 50 holds over a long session, across app switches, mode changes and sleep, and
+- Real battery drain. It needs an unplugged run at each margin.
+- Margin 37 against Retroid's Performance mode, for both FPS and power.
+- Whether a raised margin holds over a long session, across app switches, mode changes and sleep, and
   what it does to temperature and battery life.
-- Whether a ClusterTune GPU cap still holds with a margin of 50.
+- Whether a ClusterTune GPU cap still holds with a raised margin.
 - Other values for the remaining tunables. Only the ones in the tables were tried.
 - High Performance mode (836 MHz floor) in a game.
 - Games other than Mario Kart 8, and emulators other than Eden. The frame-time measurement may
