@@ -13,11 +13,14 @@ floors across modes).
 - Measured: Retroid's quick tile changes only the GPU floor (`gpu_cust_boost_freq`). In
   Performance mode (floor 512 MHz) clocks were higher under load and the frame rate rose, but the
   clock still rarely went above the floor.
-- Measured: none of the seven GED tunables tried (see below) moved the clock.
+- Measured: none of the first seven GED tunables tried (see below) moved the clock.
+- Measured: raising `timer_base_dvfs_margin` from 30 to 50 does. In heavy scenes the mean clock went
+  from 472 to 808 MHz with the floor still at 350 MHz. See "Follow-up".
 - Measured: a load that saturates the GPU (3DMark Steel Nomad Light) reached 836 MHz in Standard
   mode, so the governor does scale. It just does not scale for a game at 60-90% load.
-- Hypothesis, not proven: GED's frame-based policy sizes the clock from the GPU time it measures
-  per frame, and for Eden that measurement is small, so it requests the floor.
+- Likely, not proven: GED's load-based fallback is in charge for this game, and its default
+  thresholds are too high to react. The earlier hypothesis, that the frame-based policy requests
+  the floor, does not fit the follow-up: changing that policy's margin did nothing.
 
 ## Test setup
 
@@ -86,17 +89,20 @@ Battery temperature stayed about 34 C during the tests. I did not check
 
 ### `ged_kpi` readings
 
-`/sys/kernel/ged/hal/ged_kpi` returns one comma-separated line. The field meanings below are
-inferred from the values, not documented:
+`/sys/kernel/ged/hal/ged_kpi` returns one comma-separated line. The field names come from
+`ged_kpi_show` in the Xiaomi source (see "Driver source"). Each is an average over about a second:
 
-`<fps>,<frame time ns>,<gpu time ns>,0,<?>,0,<requested MHz>`
+`<fps>,<cpu time ns>,<gpu time ns>,<response time>,<cpu remained time>,<gpu remained time>,<gpu MHz>`
+
+CPU time is the interval between queued frames. The last field is the clock the GPU ran at, not
+the clock GED requested.
 
 - In Standard mode GED measured about 6-10 ms of GPU time per frame against frames 24-88 ms
-  apart, and requested 350-450 MHz, at the same time `gpu_utilization` read 70-80% busy.
+  apart, and ran at 350-450 MHz, at the same time `gpu_utilization` read 70-80% busy.
 - In Performance mode GPU time per frame fell to about 4.4 ms (roughly in proportion to the
-  higher clock), frames were still 50-75 ms apart, and the request equalled the 512 MHz floor.
+  higher clock), frames were still 50-75 ms apart, and the clock equalled the 512 MHz floor.
 - In one later run GED reported 27-44 ms of GPU time per frame (the scene had changed) and still
-  requested 350 MHz.
+  ran at 350 MHz.
 - GED's FPS (about 40) did not match Eden's on-screen FPS (12-24) in the same period.
 
 ### Tunables written (all restored)
@@ -109,7 +115,7 @@ rewrite any value during a run.
 | `gx_fb_dvfs_margin` | 100 | 150, 300 | None. |
 | `g_fb_dvfs_threshold` | 80 | 40, 10 | None. |
 | `gx_game_mode` | 0 | 1 | None. |
-| `dvfs_margin_value` | 130 | 200, 400 | None. The node reads back 199 for both: 199 is its maximum. |
+| `dvfs_margin_value` | 130 | 200, 400 | None. The node reads back 199 for both: neither is a valid mode, so the driver keeps the mode and clamps the margin to 99. 199 is not the maximum; valid modes go up to 599. |
 | `boost_gpu_enable` | 0 | 1 | None. |
 | `gx_boost_on` | 0 | 1 | None. |
 | `gpu_boost_level` | -1 | 20 | None. |
@@ -120,9 +126,58 @@ including the baseline, so they are not an effect of any write.
 ### Side effect: `gx_fb_dvfs_margin` drifted
 
 After restoring `gx_fb_dvfs_margin` to 100 and verifying it, a later check found it at 158. It
-held at 158 over six reads. I did not write 158. Writing 100 again held for 24 s. A likely cause is
-GED recalculating it when `gx_game_mode` was toggled, but this was not tested. If a tunable is
+held at 158 over six reads. I did not write 158. Writing 100 again held for 24 s. In the Xiaomi
+source the frame-based policy recalculates this value itself whenever it runs, and `gx_game_mode`
+is not involved, so that is the likely cause. It stayed at 100 throughout the follow-up. If a tunable is
 written in future, re-read every related node afterwards, not just the one written.
+
+### Driver source
+
+Xiaomi's `agate-u-oss` kernel (Xiaomi 11T, Dimensity 1200) is also 4.19.191 and has the same GED
+nodes: <https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/agate-u-oss/drivers/gpu/mediatek/ged>.
+Retroid's build may differ. What it shows:
+
+- GED has two policies. The frame-based one compares GPU time per frame with a target time. The
+  load-based fallback (`ged_dvfs_policy`) compares GPU load with thresholds.
+- `g_fb_dvfs_threshold` picks between them. The fallback runs when the main render queue holds no
+  more than that percentage of recent frames, so 101 forces the fallback. Writing 40 and 10 went the
+  other way.
+- `timer_base_dvfs_margin` (M) sets the fallback's thresholds: step up one level at an average load
+  of `100 - M`, jump `loading_base_dvfs_step` levels at `110 - M`. At 30 that is 70% and 80%; at 50
+  it is 50% and 60%.
+- `timer_base_dvfs_margin` also takes mode flags in its upper bits, and reading it returns only the
+  margin. The vendor's `power_app_cfg.xml` writes 788 and 35 for two apps, so it is a supported knob.
+- `dvfs_margin_value` (frame-based policy): 0-100 is a fixed margin, 101-199 and up are dynamic
+  modes. Avoid fixed values near 99: the target time can round to zero and is then a divisor.
+- `gx_game_mode` drives CPU boost and `boost_gpu_enable` drives input boost, not this governor.
+
+### Follow-up: what does raise the clock
+
+Same device, game and Standard mode, floor 350 MHz, during the game's own title and demo loop.
+Four settings were rotated every 6 s or so for eight cycles, so that each saw similar scenes. The
+first three of 12 samples after each switch were dropped. "Heavy" means GED saw frames 30 ms or
+more apart.
+
+| `g_fb_dvfs_threshold` | `timer_base_dvfs_margin` | `dvfs_margin_value` | Heavy samples | Mean MHz | At 836 MHz | Mean GED FPS |
+|---|---|---|---|---|---|---|
+| 80 (original) | 30 (original) | 130 (original) | 54 | 472 | 1 | 11.6 |
+| 80 | **50** | 130 | 46 | 808 | 30 | 17.7 |
+| 101 | **50** | 130 | 63 | 829 | 51 | 17.7 |
+| 80 | 30 | 60 | 63 | 475 | 0 | 14.0 |
+
+- `timer_base_dvfs_margin` is the setting that matters. It held the clock up with the stock floor.
+- `g_fb_dvfs_threshold` 101 alone did nothing: 350 MHz in 35 of 40 samples at about 80% load. It
+  added little to the margin change in heavy scenes.
+- `dvfs_margin_value` 60 made no difference in heavy scenes.
+- The original setting followed a margin-50 phase in each cycle, so its 472 MHz is probably
+  inflated. A separate 40-sample baseline read 350 MHz in 35.
+- Treat the FPS gain as rough: scenes were not identical between phases.
+- With the margin at 50 the clock often sat at 836 MHz at 50-60% load, so it costs power. It did
+  drop to 350 MHz at about 20% load.
+- Not explained: at a margin of 30, `gpu_utilization` often read above 80% without the jump the
+  source predicts. GED may measure load over a different window.
+- All three nodes were restored, and 16 GED nodes read the same as before the test.
+  Nothing rewrote the values during a phase.
 
 ### Crashes
 
@@ -141,17 +196,22 @@ written in future, re-read every related node afterwards, not just the one writt
   faster.
 - The floor (`custom_boost_gpu_freq`) is reset by Retroid within about a second, so a single write
   does not hold (`docs/rp4pro-gpu-mode-tests.md`).
-- The quick tile's mode is the only lever found that raises the clock. It works by raising the
-  floor, and it also changes CPU floors (`docs/rp4pro-cpu-mode-quirks.md`).
+- The quick tile's mode raises the clock by raising the floor, and it also changes CPU floors
+  (`docs/rp4pro-cpu-mode-quirks.md`).
+- `timer_base_dvfs_margin` raises the clock under load and leaves the floor alone. It writes no
+  frequency or voltage. It is the best candidate for a ClusterTune setting, after the checks below.
 
 ## Not tested
 
-- Whether the `gx_fb_dvfs_margin` drift came from the `gx_game_mode` write.
-- Other values for each tunable. Only the ones in the table were tried.
+- `timer_base_dvfs_margin` values other than 30 and 50. About 40 may save power.
+- Whether a margin of 50 holds over a long session, across app switches, mode changes and sleep, and
+  what it does to temperature and battery life.
+- Whether a ClusterTune GPU cap still holds with a margin of 50.
+- Other values for the remaining tunables. Only the ones in the tables were tried.
 - High Performance mode (836 MHz floor) in a game.
 - Games other than Mario Kart 8, and emulators other than Eden. The frame-time measurement may
   be specific to how Eden submits and presents frames.
-- The meaning of the `ged_kpi` fields and of the three `gpu_utilization` numbers. The first
+- The meaning of the three `gpu_utilization` numbers. The first
   `gpu_utilization` number tracked the busy percentage and the third looked like idle (together 100).
 - Reading `/proc/gpufreq/gpufreq_var_dump` while racing.
 - Anything involving writes to the frequency nodes themselves, which were deliberately left alone.
