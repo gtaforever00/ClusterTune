@@ -47,10 +47,13 @@ object ProfileStateResolver {
                 orderedIds = emptyList(),
             )
         }
+        // Profiles can share Stock's limits, so the one last chosen decides. Stock is never stored
+        // as the selected profile, only as the last applied one.
+        val preferredId = state.selectedProfileId ?: state.lastAppliedDisplayProfileId
         val selectedProfile = resolveProfileForValues(
             values = currentValues,
             profiles = displayProfiles,
-            preferredId = state.selectedProfileId,
+            preferredId = preferredId,
             policies = state.policies,
             gpuPolicy = state.gpuPolicy,
             gpuValue = state.currentGpuMaxFrequencyHz,
@@ -60,7 +63,7 @@ object ProfileStateResolver {
             values = state.actualValues,
             // Equal ceilings do not make a legacy profile equivalent to an applied range/governor override.
             profiles = displayProfiles.filter { it.controls == state.appliedControls },
-            preferredId = state.selectedProfileId,
+            preferredId = preferredId,
             policies = state.policies,
             gpuPolicy = state.gpuPolicy,
             gpuValue = state.actualGpuMaxFrequencyHz,
@@ -199,6 +202,8 @@ object ProfileStateResolver {
         if (preferred != null && matchesProfile(values, preferred, policies, gpuPolicy, gpuValue, controls, configuredControls)) {
             return preferred
         }
-        return profiles.firstOrNull { matchesProfile(values, it, policies, gpuPolicy, gpuValue, controls, configuredControls) }
+        val matching = profiles.filter { matchesProfile(values, it, policies, gpuPolicy, gpuValue, controls, configuredControls) }
+        // Nothing says which was chosen: full limits mean Stock, even if another profile shares them.
+        return matching.firstOrNull { it.id == STOCK_PROFILE_ID } ?: matching.firstOrNull()
     }
 }

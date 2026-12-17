@@ -990,12 +990,20 @@ class PerformanceRepository(
                 // transitioning. Preserve the first pre-sleep snapshot until the
                 // corresponding wake restore consumes it.
                 if (profileStorage.sleepRestoreValues.first().isEmpty()) {
+                    val effective = profileStorage.effectiveProfileState.first()
+                    // An app's profile can share its limits with the normal one; keep the one in force.
+                    val effectiveId = state.displayProfiles.firstOrNull {
+                        it.id == effective?.id && ProfileStateResolver.matchesProfile(
+                            currentValues, it, state.policies, gpuPolicy, currentGpu,
+                            state.actualControls, configuredControls = false,
+                        )
+                    }?.id
                     profileStorage.persistSleepRestoreState(
                         currentValues,
-                        state.activeDisplayProfileId ?: state.lastAppliedDisplayProfileId,
+                        effectiveId ?: state.activeDisplayProfileId ?: state.lastAppliedDisplayProfileId,
                         currentGpu,
                         gpuKnown = gpuPolicy != null && currentGpu != null,
-                        effectiveProfileState = profileStorage.effectiveProfileState.first(),
+                        effectiveProfileState = effective,
                         controls = processEffectiveControls,
                     )
                 }
@@ -1452,7 +1460,10 @@ class PerformanceRepository(
             val result = applyValuesLocked(
                 policies = state.policies,
                 selectedValues = completeCpu,
-                isReset = isStock,
+                // A full-speed profile is not Stock: it still asks for the device tuning.
+                isReset = isStock && combined.contributors.all {
+                    it.profileId == null || it.profileId == ProfileStateResolver.STOCK_PROFILE_ID
+                },
                 appliedDisplayProfileId = profileId,
                 persistNormalState = false,
                 allowObservedMaxValues = completeCpu.any { (policyId, value) ->

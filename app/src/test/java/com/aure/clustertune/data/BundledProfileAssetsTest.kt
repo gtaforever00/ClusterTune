@@ -19,7 +19,9 @@ class BundledProfileAssetsTest {
             val soc = file.nameWithoutExtension
             assertEquals(file.name, soc, Json.parseToJsonElement(raw).jsonObject.getValue("socModel").jsonPrimitive.content)
             val profiles = ProfileJsonCodec.parseShareProfiles(raw)
-            assertEquals(file.name, listOf("Small Underclock", "Medium Underclock", "Large Underclock"), profiles.map { it.name })
+            // Only the Retroid Pocket 4 Pro has the tuning that makes a full-speed profile differ from Stock.
+            val fullSpeed = if (soc == "MT8797ZCNZA") listOf("Tuned") else emptyList()
+            assertEquals(file.name, fullSpeed + listOf("Small Underclock", "Medium Underclock", "Large Underclock"), profiles.map { it.name })
             assertTrue(file.name, profiles.all { it.id.startsWith("bundled_${soc.lowercase()}_") })
             assertEquals(file.name, profiles.size, profiles.map { it.id }.toSet().size)
             val policies = profiles.first().maxFrequencies.keys
@@ -41,7 +43,8 @@ class BundledProfileAssetsTest {
             7 to setOf(2600000, 2529000, 2410000, 2292000, 2127000, 2032000, 1938000, 1820000, 1745000, 1632000, 1482000, 1370000, 1258000, 1108000, 921000, 659000),
         )
         val profiles = ProfileJsonCodec.parseShareProfiles(File("src/main/assets/bundled_profiles/MT8797ZCNZA.json").readText())
-        assertEquals(3, profiles.size)
+        assertEquals(4, profiles.size)
+        assertEquals(advertised.mapValues { it.value.max() }, profiles.single { it.name == "Tuned" }.maxFrequencies)
         profiles.forEach { profile ->
             assertEquals(profile.name, advertised.keys, profile.maxFrequencies.keys)
             profile.maxFrequencies.forEach { (id, value) ->

@@ -53,6 +53,8 @@ touching any frequency node. Raw root output: `docs/rp4pro-pserver-read.md`.
 - GPU: needs a new backend that converts frequencies to level indexes and writes
   `custom_upbound_gpu_freq`. `gpufreq_opp_freq` fixes the frequency rather than capping
   it. Never write `gpufreq_fixed_freq_volt`: it sets voltage.
+- Standard mode: every profile except Stock also sets three scheduler nodes (headroom, awake cores,
+  GPU margin). Values and measurements: `docs/rp4pro-standard-mode-tuning.md`.
 - Retroid's background writes may fight with ours, especially in its performance modes.
 
 ## Test results and open questions

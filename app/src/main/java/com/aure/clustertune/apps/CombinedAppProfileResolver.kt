@@ -2,6 +2,7 @@ package com.aure.clustertune.apps
 
 import com.aure.clustertune.model.ProfileControls
 import com.aure.clustertune.model.PerformanceProfile
+import com.aure.clustertune.model.ProfileSource
 
 /** A profile target resolved for an application visible on one display. */
 data class VisibleAppProfileTarget(
@@ -68,8 +69,17 @@ object CombinedAppProfileResolver {
             cpuGovernors = governorIds.associateWith { id -> priority.firstNotNullOf { it.controls.cpuGovernors[id] } },
             gpuGovernor = priority.firstNotNullOfOrNull { it.controls.gpuGovernor },
         )
-        val known = knownProfiles.firstOrNull {
+        // Several profiles can have the same limits: prefer one a visible app was given, and a
+        // named profile over Stock, whose limits another profile may share.
+        val assignedIds = allTargets.mapNotNull { it.profileId }.toSet()
+        val known = knownProfiles.filter {
             it.maxFrequencies == cpu && it.gpuMaxFrequencyHz == gpu && it.controls == controls
+        }.minByOrNull {
+            when {
+                it.id !in assignedIds -> 2
+                it.source == ProfileSource.VIRTUAL -> 1
+                else -> 0
+            }
         }
         val combinesMultipleApps = contributors.size > 1
         val presentation = when {

@@ -21,6 +21,18 @@ class CombinedAppProfileResolverTest {
         assertEquals(CombinedProfilePresentation("balanced", "balanced", false), result.presentation)
     }
 
+    @Test fun profilesWithTheSameLimitsKeepTheAssignedIdentity() {
+        val limits = mapOf(0 to 999)
+        val tuned = PerformanceProfile("tuned", "Tuned", limits, ProfileSource.BUNDLED, gpuMaxFrequencyHz = 999)
+        val stock = PerformanceProfile("stock", "Stock", limits, ProfileSource.VIRTUAL, gpuMaxFrequencyHz = 999)
+        fun resolve(vararg ids: String) = CombinedAppProfileResolver.resolve(
+            ids.map { target("app.$it", it, limits, 999) }, listOf(tuned, stock),
+        ).presentation?.id
+        assertEquals("stock", resolve("stock"))
+        assertEquals("tuned", resolve("tuned"))
+        assertEquals("tuned", resolve("stock", "tuned"))
+    }
+
     @Test fun twoDisplaysCombineAndAreInputOrderIndependent() {
         val a = target("chrome", "web", mapOf(0 to 100), 300)
         val b = target("retroarch", "game", mapOf(0 to 200), 500)

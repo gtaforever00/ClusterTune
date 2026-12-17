@@ -3,6 +3,15 @@
   "socModel": "MT8797ZCNZA",
   "profiles": [
     {
+      "id": "bundled_mt8797zcnza_tuned",
+      "name": "Tuned",
+      "maxFrequencies": {
+        "0": 2000000,
+        "4": 2600000,
+        "7": 2600000
+      }
+    },
+    {
       "id": "bundled_mt8797zcnza_small",
       "name": "Small Underclock",
       "maxFrequencies": {

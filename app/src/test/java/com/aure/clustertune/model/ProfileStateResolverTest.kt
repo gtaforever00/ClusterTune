@@ -28,6 +28,23 @@ class ProfileStateResolverTest {
     }
 
     @Test
+    fun `a profile with stock limits is told apart by what was applied`() {
+        val policies = listOf(policy(id = 0, current = 2_000_000, stock = 2_000_000, supported = listOf(500_000, 2_000_000)))
+        val full = mapOf(0 to 2_000_000)
+        val tuned = PerformanceProfile("tuned", "Tuned", full, ProfileSource.BUNDLED)
+        fun resolve(selected: String?, lastApplied: String?) = ProfileStateResolver.resolve(
+            TunerState(
+                isLoading = false, policies = policies, actualValues = full, currentValues = full,
+                bundledProfiles = listOf(tuned), selectedProfileId = selected, lastAppliedDisplayProfileId = lastApplied,
+            ),
+        ).let { it.activeDisplayProfileId to it.selectedDisplayProfileId }
+        val stock = ProfileStateResolver.STOCK_PROFILE_ID
+        assertEquals("tuned" to "tuned", resolve("tuned", "tuned"))
+        assertEquals(stock to stock, resolve(null, stock))
+        assertEquals(stock to stock, resolve(null, null))
+    }
+
+    @Test
     fun `resolves manual when values do not match a profile`() {
         val policies = listOf(
             policy(id = 0, current = 2_500_000, stock = 3_532_800, supported = listOf(1_785_600, 2_500_000, 3_532_800)),
