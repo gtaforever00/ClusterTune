@@ -413,6 +413,34 @@ class HostTelemetrySourceTest {
     }
 
     @Test
+    fun `mediatek ged gpu load is read from gpu_utilization`() {
+        val layer = "com.game/com.game.Main#1"
+        val runner = RecordingRunner { arguments ->
+            when {
+                arguments.last() == "--list" -> success(layer)
+                "--latency" in arguments -> success(latency(1_100_000_000L))
+                else -> error("unexpected command: $arguments")
+            }
+        }
+        val fs = FakeFs(
+            mutableMapOf(
+                "/proc/stat" to "cpu 10 0 0 90 0 0 0 0",
+                "/sys/kernel/ged/hal/gpu_utilization" to "76 0 24",
+            ),
+        )
+        val gpu = GpuDomain(
+            id = "mali",
+            minPath = "/sys/kernel/ged/hal/custom_boost_gpu_freq",
+            maxPath = "/sys/kernel/ged/hal/custom_upbound_gpu_freq",
+            curPath = null,
+        )
+        val source = source(runner, FakeClock(1_000_000_000L), fs, HostCapabilities(emptyList(), gpu))
+
+        source.begin("com.game", 60).getOrThrow()
+        assertEquals(760, source.sample().gpuBusyPermille)
+    }
+
+    @Test
     fun `kgsl busy values are sampled as direct per-read ratios`() {
         val layer = "com.game/com.game.Main#1"
         val runner = RecordingRunner { arguments ->

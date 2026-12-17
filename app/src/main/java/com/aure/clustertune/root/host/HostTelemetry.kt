@@ -783,6 +783,10 @@ class SystemHostTelemetrySource(
                 GpuBusyNode("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", true),
                 GpuBusyNode("/sys/class/kgsl/kgsl-3d0/gpubusy", false),
             )
+            // MediaTek GED: "76 0 24" is active, blocked and idle percent; the first number is the load.
+            gpu.maxPath.startsWith("/sys/kernel/ged/") -> listOf(
+                GpuBusyNode("/sys/kernel/ged/hal/gpu_utilization", true),
+            )
             gpu.maxPath.startsWith("/sys/class/devfreq/") && '/' !in gpu.id -> listOf(
                 GpuBusyNode("/sys/class/devfreq/${gpu.id}/load", true),
                 GpuBusyNode("/sys/class/devfreq/${gpu.id}/device/load", true),

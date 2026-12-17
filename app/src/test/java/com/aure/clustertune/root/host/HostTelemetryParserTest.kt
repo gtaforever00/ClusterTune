@@ -139,6 +139,13 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `mediatek ged gpu utilization uses the first number as percent`() {
+        assertEquals(760, HostTelemetryParsers.gpuBusyPermille(HostTelemetryParsers.gpuBusy("76 0 24\n", percentStyle = true)))
+        assertEquals(0, HostTelemetryParsers.gpuBusyPermille(HostTelemetryParsers.gpuBusy("0 0 100", percentStyle = true)))
+        assertEquals(1000, HostTelemetryParsers.gpuBusyPermille(HostTelemetryParsers.gpuBusy("100 0 0", percentStyle = true)))
+    }
+
+    @Test
     fun `core loads cover every cpu up to the highest and keep gaps null`() {
         val before = HostTelemetryParsers.procStat("cpu 0 0 0 0 0 0 0 0\ncpu0 0 0 0 100 0 0 0 0\ncpu2 0 0 0 100 0 0 0 0\n")
         val after = HostTelemetryParsers.procStat("cpu 0 0 0 0 0 0 0 0\ncpu0 50 0 0 150 0 0 0 0\ncpu2 0 0 0 200 0 0 0 0\n")
