@@ -28,6 +28,7 @@ import com.aure.clustertune.data.HudSwitch
 import com.aure.clustertune.data.MAX_HUD_SCALE
 import com.aure.clustertune.data.MIN_HUD_SCALE
 import com.aure.clustertune.fusionhud.FusionReadout
+import com.aure.clustertune.fusionhud.FusionEdge
 import com.aure.clustertune.fusionhud.FusionSize
 import com.aure.clustertune.ui.designsystem.component.CtSlider
 import com.aure.clustertune.ui.designsystem.component.CtSwitchPreference
@@ -57,6 +58,24 @@ internal fun HudSettingsContent(storage: HudSettingsStorage) {
                 onClick = { scope.launch { storage.persistSize(size) } },
                 label = { Text(size.label) },
             )
+        }
+    }
+    if (config.size.isDocked) {
+        HudControlLabel(stringResource(R.string.hud_settings_strip_edge))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FusionEdge.entries.forEach { edge ->
+                FilterChip(
+                    selected = edge == config.stripEdge,
+                    onClick = { scope.launch { storage.persistStripEdge(edge) } },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (edge == FusionEdge.TOP) R.string.hud_settings_edge_top else R.string.hud_settings_edge_bottom,
+                            ),
+                        )
+                    },
+                )
+            }
         }
     }
     HudSlider(

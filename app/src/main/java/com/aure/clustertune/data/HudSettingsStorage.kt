@@ -1,12 +1,15 @@
 package com.aure.clustertune.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.aure.clustertune.fusionhud.FusionEdge
 import com.aure.clustertune.fusionhud.FusionHudConfig
 import com.aure.clustertune.fusionhud.FusionSize
 import kotlinx.coroutines.flow.Flow
@@ -28,18 +31,21 @@ data class HudSettings(
 internal const val MIN_HUD_SCALE = 0.5f
 internal const val MAX_HUD_SCALE = 2f
 
-class HudSettingsStorage(private val context: Context) {
+class HudSettingsStorage(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.hudDataStore)
+
     private val sizeKey = stringPreferencesKey("size")
     private val scaleKey = floatPreferencesKey("scale")
     private val opacityKey = floatPreferencesKey("opacity")
     private val outlineKey = floatPreferencesKey("outline")
     private val fpsDecimalKey = booleanPreferencesKey("fps_decimal")
     private val lockedKey = booleanPreferencesKey("locked")
+    private val stripEdgeKey = stringPreferencesKey("strip_edge")
     private val xKey = intPreferencesKey("x_px")
     private val yKey = intPreferencesKey("y_px")
     private val showKeys = HudSwitch.entries.associateWith { booleanPreferencesKey("show_${it.name.lowercase()}") }
 
-    val settings: Flow<HudSettings> = context.hudDataStore.data.map { p ->
+    val settings: Flow<HudSettings> = store.data.map { p ->
         val d = FusionHudConfig()
         fun show(s: HudSwitch) = p[showKeys.getValue(s)] ?: s.read(d)
         HudSettings(
@@ -50,6 +56,7 @@ class HudSettingsStorage(private val context: Context) {
                 outline = (p[outlineKey] ?: d.outline).coerceIn(0f, 1f),
                 fpsDecimal = p[fpsDecimalKey] ?: d.fpsDecimal,
                 locked = p[lockedKey] ?: d.locked,
+                stripEdge = FusionEdge.entries.firstOrNull { it.name.equals(p[stripEdgeKey], ignoreCase = true) } ?: d.stripEdge,
                 showFps = show(HudSwitch.FPS),
                 showGraph = show(HudSwitch.GRAPH),
                 showGpu = show(HudSwitch.GPU),
@@ -77,12 +84,13 @@ class HudSettingsStorage(private val context: Context) {
     suspend fun persistOutline(value: Float) = edit { it[outlineKey] = value.coerceIn(0f, 1f) }
     suspend fun persistFpsDecimal(value: Boolean) = edit { it[fpsDecimalKey] = value }
     suspend fun persistLocked(value: Boolean) = edit { it[lockedKey] = value }
+    suspend fun persistStripEdge(edge: FusionEdge) = edit { it[stripEdgeKey] = edge.name.lowercase() }
     suspend fun persistPosition(xPx: Int, yPx: Int) = edit { it[xKey] = xPx; it[yKey] = yPx }
     suspend fun persistSwitch(readout: HudSwitch, value: Boolean) =
         edit { it[showKeys.getValue(readout)] = value }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
-        context.hudDataStore.edit(block)
+        store.edit(block)
     }
 }
 
