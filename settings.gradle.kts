@@ -21,3 +21,4 @@ rootProject.name = "ClusterTune"
 include(":app")
 include(":test-apps")
 include(":api-contract")
+include(":fusionhud")
