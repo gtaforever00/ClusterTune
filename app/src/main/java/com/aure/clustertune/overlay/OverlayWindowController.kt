@@ -46,6 +46,10 @@ class OverlayWindowController(
     private var performanceHudConfig: PerformanceHudWindowConfig? = null
     private var performanceHudX = 0
     private var performanceHudY = 0
+    // Where the user put the HUD. The applied position above is this, kept on screen, so a turn to
+    // portrait that pushes the HUD in does not forget the place it goes back to in landscape.
+    private var wantedHudX = 0
+    private var wantedHudY = 0
 
     val hasActiveOverlay: Boolean
         get() = modalView != null || edgeHandleView != null || performanceHudView != null
@@ -123,6 +127,8 @@ class OverlayWindowController(
         removePerformanceHud()
         performanceHudX = config.xPx ?: dp(config.horizontalMarginDp)
         performanceHudY = config.yPx ?: dp(config.verticalMarginDp)
+        wantedHudX = performanceHudX
+        wantedHudY = performanceHudY
         try {
             windowManager.addView(view, performanceHudLayoutParams())
             performanceHudView = view
@@ -143,9 +149,12 @@ class OverlayWindowController(
 
     /** Moves the HUD window by a drag and returns its new top-start position in pixels. */
     fun movePerformanceHudBy(dxPx: Float, dyPx: Float): Pair<Int, Int> {
-        performanceHudX += dxPx.roundToInt()
-        performanceHudY += dyPx.roundToInt()
+        wantedHudX = performanceHudX + dxPx.roundToInt()
+        wantedHudY = performanceHudY + dyPx.roundToInt()
         refreshPerformanceHudLayout()
+        // A drag is a new choice: remember where the HUD ended up, not where the finger went.
+        wantedHudX = performanceHudX
+        wantedHudY = performanceHudY
         return performanceHudX to performanceHudY
     }
 
@@ -156,8 +165,13 @@ class OverlayWindowController(
     fun refreshPerformanceHudLayout() {
         val view = performanceHudView ?: return
         val bounds = windowManager.currentWindowMetrics.bounds
-        performanceHudX = clampHudPosition(performanceHudX, view.width, bounds.width())
-        performanceHudY = clampHudPosition(performanceHudY, view.height, bounds.height())
+        // A HUD wider than the screen (the Bar in portrait) shrinks to fit. The clamp below uses
+        // the size from the last layout, so clamp again once the new size has been measured.
+        (view as? com.aure.clustertune.fusionhud.FusionHudView)?.let {
+            if (it.setMaxSize(bounds.width(), bounds.height())) it.post { refreshPerformanceHudLayout() }
+        }
+        performanceHudX = clampHudPosition(wantedHudX, view.width, bounds.width())
+        performanceHudY = clampHudPosition(wantedHudY, view.height, bounds.height())
         runCatching {
             windowManager.updateViewLayout(view, performanceHudLayoutParams())
         }

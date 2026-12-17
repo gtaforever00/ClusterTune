@@ -100,6 +100,29 @@ class FusionHudRenderTest {
     }
 
     @Test
+    fun everySizeShrinksToFitALimitAndGrowsBackWithoutOne() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val spec = View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.AT_MOST)
+        FusionSize.values().forEach { size ->
+            val view = FusionHudView(context)
+            view.setConfig(FusionHudConfig(size = size))
+            view.setData(full)
+            view.measure(spec, spec)
+            val naturalW = view.measuredWidth
+            val limit = naturalW * 6 / 10
+            assertTrue(view.setMaxSize(limit, 4000))
+            view.measure(spec, spec)
+            assertTrue("${size.token} ${view.measuredWidth} over $limit", view.measuredWidth in 1..limit)
+            view.setConfig(FusionHudConfig(size = size))
+            view.measure(spec, spec)
+            assertTrue("${size.token} still fits after a config change", view.measuredWidth <= limit)
+            view.setMaxSize(0, 0)
+            view.measure(spec, spec)
+            assertEquals("${size.token} back to natural", naturalW, view.measuredWidth)
+        }
+    }
+
+    @Test
     fun noDataMeansNothingToDraw() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val view = FusionHudView(context)

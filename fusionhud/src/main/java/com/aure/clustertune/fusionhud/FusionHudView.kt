@@ -61,6 +61,10 @@ class FusionHudView(context: Context) : View(context) {
     // ---- Config -----------------------------------------------------------
     private var size = FusionSize.PILL
     private var scale = 1f
+    // Extra shrink so the HUD fits the screen (ClusterTune change, 2026-12-17); 1 when it already fits.
+    private var fitFactor = 1f
+    private var maxWidthPx = 0
+    private var maxHeightPx = 0
     private var bgOpacity = 0.8f
     private var outlineIntensity = 0.4f
     private var outlineFollowAccent = true
@@ -195,8 +199,31 @@ class FusionHudView(context: Context) : View(context) {
         graphSamples.addLast(if (ms.isFinite() && ms > 0f) ms else Float.NaN)
     }
 
+    /**
+     * Largest size the HUD may take, normally the screen. A HUD wider or taller than this is drawn
+     * smaller to fit; 0 means no limit. Returns true when the limit changed. Main thread.
+     */
+    fun setMaxSize(widthPx: Int, heightPx: Int): Boolean {
+        if (widthPx == maxWidthPx && heightPx == maxHeightPx) return false
+        maxWidthPx = widthPx
+        maxHeightPx = heightPx
+        rebuildAndInvalidate()
+        return true
+    }
+
     private fun rebuildAndInvalidate() {
+        fitFactor = 1f
         rebuild()
+        // Text widths do not scale exactly, so a few passes settle on a size that fits.
+        repeat(3) {
+            val over = max(
+                if (maxWidthPx > 0 && contentW > maxWidthPx) contentW / maxWidthPx else 1f,
+                if (maxHeightPx > 0 && contentH > maxHeightPx) contentH / maxHeightPx else 1f,
+            )
+            if (over <= 1f) return@repeat
+            fitFactor = (fitFactor / over * 0.99f).coerceAtLeast(0.2f)
+            rebuild()
+        }
         requestLayout()
         invalidate()
     }
@@ -211,7 +238,7 @@ class FusionHudView(context: Context) : View(context) {
         return Color.HSVToColor(Color.alpha(color), hsv)
     }
 
-    private fun sp(v: Float) = v * density * scale
+    private fun sp(v: Float) = v * density * scale * fitFactor
     private fun measure(text: String, sizePx: Float): Float { measurePaint.textSize = sizePx; return measurePaint.measureText(text) }
     private fun lineH(sizePx: Float): Float { measurePaint.textSize = sizePx; val fm = measurePaint.fontMetrics; return fm.descent - fm.ascent }
     private fun ascent(sizePx: Float): Float { measurePaint.textSize = sizePx; return measurePaint.fontMetrics.ascent }
