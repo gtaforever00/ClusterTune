@@ -418,7 +418,7 @@ class FusionHudView(context: Context) : View(context) {
         w - max(minPad, neonNeed(top, bottom, h, chamfer))
 
     /** "Adreno 830 · 4.8W": GPU name and watts, the header line of the bigger sizes. */
-    private fun headerSpans(s: FusionHudData, px: Float, watts: Boolean = true, compact: Boolean = false): List<Span>? {
+    private fun headerSpans(s: FusionHudData, px: Float, watts: Boolean = false, compact: Boolean = false): List<Span>? {
         val l = ArrayList<Span>()
         val name = s.gpuName
         if (showGpuModel && !name.isNullOrBlank()) l += Span(name, colValue, px)
@@ -429,6 +429,13 @@ class FusionHudView(context: Context) : View(context) {
         }
         return l.ifEmpty { null }
     }
+    /** "5.2W" beside the battery percentage; empty while charging, with no reading or switched off. */
+    private fun wattsSpans(s: FusionHudData, px: Float): List<Span> {
+        val w = s.wattsShown
+        return if (showPower && w != null) listOf(Span("${fmt1(w)}W", colValue, px)) else emptyList()
+    }
+    private fun joinDot(a: List<Span>, b: List<Span>, px: Float): List<Span> =
+        if (a.isEmpty()) b else if (b.isEmpty()) a else a + Span(" · ", colDim, px) + b
     private fun pctSpans(v: Int?, col: Int, px: Float): List<Span> = listOf(Span("${v ?: "—"}%", col, px))
     private fun mhzSpans(v: Int?, px: Float): List<Span> =
         if (v == null || v <= 0) listOf(Span("—", colDim, px))
@@ -613,8 +620,9 @@ class FusionHudView(context: Context) : View(context) {
         run {
             val bp = if (showBattery) s.batteryPercent else null
             val bt = if (showBatteryTemp) pillTemp(s.batteryTempC, FusionSensor.BATTERY, px, unitPx) else emptyList()
-            if (bp != null || bt.isNotEmpty())
-                rows += GridRow(Span("BAT", colBat, px), listOf(bp?.let { pctSpans(it, colBat, px) }, bt.ifEmpty { null }))
+            val bw = wattsSpans(s, px)
+            if (bp != null || bt.isNotEmpty() || bw.isNotEmpty())
+                rows += GridRow(Span("BAT", colBat, px), listOf(bp?.let { pctSpans(it, colBat, px) }, (joinDot(bt, bw, px)).ifEmpty { null }))
         }
         if (rows.isNotEmpty()) { val (b, r) = layoutGrid(rows, padX, y, px, rowGap, cellGap); y = b + rowGap; right = max(right, r) }
         val fullDivs = ArrayList<Float>()
@@ -791,10 +799,11 @@ class FusionHudView(context: Context) : View(context) {
             if (showCpuTemp) pillTemp(s.cpuTempC, FusionSensor.CPU, stkPx, tempUnitPx) else emptyList())
         val batPct = if (showBattery) s.batteryPercent else null
         val batTemp = if (showBatteryTemp) s.batteryTempC else null
-        if (batPct != null || batTemp != null) grid += PillCell(
+        val batWatts = wattsSpans(s, stkPx)
+        if (batPct != null || batTemp != null || batWatts.isNotEmpty()) grid += PillCell(
             Span("BAT", colBat, stkPx),
             batPct?.let { Span("$it%", colBat, stkPx) },
-            pillTemp(batTemp, FusionSensor.BATTERY, stkPx, tempUnitPx))
+            joinDot(pillTemp(batTemp, FusionSensor.BATTERY, stkPx, tempUnitPx), batWatts, stkPx))
         val tail = ArrayList<List<Span>>()
         tail += msSpans(stkPx)
 
@@ -932,7 +941,7 @@ class FusionHudView(context: Context) : View(context) {
             }
             // The watts head the panel with the GPU name; with no header line they stay here.
             val w = s.wattsShown
-            if (header == null && showPower && w != null) { if (v.isNotEmpty()) v += Span(" · ", colDim, px); v += Span("${fmt1(w)}W", colValue, px) }
+            if (showPower && w != null) { if (v.isNotEmpty()) v += Span(" · ", colDim, px); v += Span("${fmt1(w)}W", colValue, px) }
             if (v.isNotEmpty()) rrows += HudRow(Span("BAT", colBat, px), v)
         }
         var ry = top; var rightR = rx
