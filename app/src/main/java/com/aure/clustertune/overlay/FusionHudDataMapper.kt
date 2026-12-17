@@ -22,12 +22,15 @@ internal data class HudSystemStats(
     val batteryTempC: Int? = null,
     /** Null while charging or unknown: the battery current is not usable on USB. */
     val watts: Float? = null,
+    val performanceMode: String? = null,
+    val fanMode: String? = null,
 )
 
 internal class HudSystemReader(context: Context) {
     private val appContext = context.applicationContext
     private val activityManager = appContext.getSystemService(ActivityManager::class.java)
     private val batteryManager = appContext.getSystemService(BatteryManager::class.java)
+    private val vendorModes = HudVendorModesReader(appContext)
 
     fun read(): HudSystemStats {
         val memory = ActivityManager.MemoryInfo().also { activityManager?.getMemoryInfo(it) }
@@ -40,6 +43,7 @@ internal class HudSystemReader(context: Context) {
         val plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         val charging = plugged || status == BatteryManager.BATTERY_STATUS_CHARGING
         val volts = (battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) / 1000f
+        val modes = vendorModes.read()
         val microAmps = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0L
         return HudSystemStats(
             ramUsedBytes = (memory.totalMem - memory.availMem).coerceAtLeast(0L),
@@ -49,6 +53,8 @@ internal class HudSystemReader(context: Context) {
             batteryPercent = if (level >= 0 && scale > 0) level * 100 / scale else null,
             batteryTempC = tenths.takeIf { it != Int.MIN_VALUE }?.let { it / 10 },
             watts = hudWatts(microAmps, volts, charging),
+            performanceMode = modes.performanceMode,
+            fanMode = modes.fanMode,
         )
     }
 }
@@ -104,6 +110,8 @@ internal fun buildFusionHudData(
         batteryPercent = system.batteryPercent,
         batteryTempC = system.batteryTempC,
         watts = system.watts,
+        performanceMode = system.performanceMode,
+        fanMode = system.fanMode,
     )
     return if (autoTune.active) {
         val loads = policies.map { autoTune.cpuLoad[it.id]?.let { v -> (v * 100).toInt().coerceIn(0, 100) } }

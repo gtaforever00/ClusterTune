@@ -64,6 +64,7 @@ class HudSettingsStorage(private val context: Context) {
                 showPower = show(HudSwitch.POWER),
                 showGpuName = show(HudSwitch.GPU_NAME),
                 showClock = show(HudSwitch.CLOCK),
+                showModes = show(HudSwitch.MODES),
             ),
             xPx = p[xKey],
             yPx = p[yKey],
@@ -100,5 +101,6 @@ enum class HudSwitch(val read: (FusionHudConfig) -> Boolean) {
     BATTERY_TEMP({ it.showBatteryTemp }),
     POWER({ it.showPower }),
     GPU_NAME({ it.showGpuName }),
-    CLOCK({ it.showClock });
+    CLOCK({ it.showClock }),
+    MODES({ it.showModes });
 }

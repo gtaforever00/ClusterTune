@@ -149,6 +149,7 @@ internal fun HudSwitch.readout(): FusionReadout = when (this) {
     HudSwitch.POWER -> FusionReadout.POWER
     HudSwitch.GPU_NAME -> FusionReadout.GPU_NAME
     HudSwitch.CLOCK -> FusionReadout.CLOCK
+    HudSwitch.MODES -> FusionReadout.MODES
 }
 
 private fun HudSwitch.labelRes(): Int = when (this) {
@@ -166,4 +167,5 @@ private fun HudSwitch.labelRes(): Int = when (this) {
     HudSwitch.POWER -> R.string.hud_readout_power
     HudSwitch.GPU_NAME -> R.string.hud_readout_gpu_name
     HudSwitch.CLOCK -> R.string.hud_readout_clock
+    HudSwitch.MODES -> R.string.hud_readout_modes
 }

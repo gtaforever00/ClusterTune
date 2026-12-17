@@ -96,6 +96,16 @@ class FusionHudDataMapperTest {
     }
 
     @Test
+    fun vendorModesPassThrough() {
+        val data = buildFusionHudData(
+            null, AdaptiveTuneRuntimeState(), policies,
+            HudSystemStats(performanceMode = "High Performance", fanMode = null),
+        )
+        assertEquals("High Performance", data.performanceMode)
+        assertNull(data.fanMode)
+    }
+
+    @Test
     fun noTelemetryGivesAnEmptyHud() {
         val data = buildFusionHudData(null, AdaptiveTuneRuntimeState(), policies, HudSystemStats())
         assertEquals(0f, data.fps, 0f)

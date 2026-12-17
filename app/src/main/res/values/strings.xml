@@ -89,6 +89,7 @@
     <string name="hud_readout_power">Power (watts)</string>
     <string name="hud_readout_gpu_name">GPU name</string>
     <string name="hud_readout_clock">Clock</string>
+    <string name="hud_readout_modes">Performance and fan mode</string>
     <string name="settings_performance_hud">Performance HUD</string>
     <string name="settings_profile_picker">Profile picker</string>
     <string name="settings_cycle_profiles">Cycle profiles</string>
