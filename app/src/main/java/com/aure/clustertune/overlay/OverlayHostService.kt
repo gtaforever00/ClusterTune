@@ -68,6 +68,8 @@ import com.aure.clustertune.quicktuner.QuickTunerApplyHandler
 import com.aure.clustertune.tile.QuickSettingsTileRefresher
 import com.aure.clustertune.ui.CompactOverlayMode
 import com.aure.clustertune.ui.CompactOverlayScreen
+import com.aure.clustertune.fusionhud.FusionEdge
+import com.aure.clustertune.fusionhud.FusionHudConfig
 import com.aure.clustertune.fusionhud.FusionHudView
 import com.aure.clustertune.model.CpuPolicyInfo
 import com.aure.clustertune.ui.SingleToast
@@ -303,6 +305,9 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
     /** Bumped by every show and hide, so a show that was waiting for settings can tell it is stale. */
     private var performanceHudToken = 0L
     private var performanceHudStarting = false
+    // The Strip's edge from the saved look, and the dock the HUD window has now (null for a floating size).
+    private var performanceHudStripEdge = FusionEdge.TOP
+    private var performanceHudDock: FusionEdge? = null
     private val hudSystemReader by lazy { HudSystemReader(this) }
 
     // OverlayWindowController uses applicationContext's WindowManager, which
@@ -416,6 +421,8 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                 val appSettings = container.settingsStorage.settings.first()
                 if (token != performanceHudToken) return@launch
                 val view = FusionHudView(this@OverlayHostService)
+                performanceHudStripEdge = saved.config.stripEdge
+                performanceHudDock = saved.config.dock()
                 view.setConfig(saved.config.copy(accentColor = appSettings.accentColor))
                 view.onDragBy = { dx, dy -> windowController.movePerformanceHudBy(dx, dy) }
                 view.onMoved = {
@@ -423,6 +430,9 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                     lifecycleScope.launch { container.hudSettingsStorage.persistPosition(x, y) }
                 }
                 view.onSizeCycled = { size ->
+                    // Dock the window at once; the saved size reaches the collector a moment later.
+                    performanceHudDock = if (size.isDocked) performanceHudStripEdge else null
+                    windowController.setPerformanceHudDock(performanceHudDock)
                     lifecycleScope.launch { container.hudSettingsStorage.persistSize(size) }
                 }
                 view.onLockChanged = { locked ->
@@ -430,7 +440,7 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                 }
                 windowController.showPerformanceHud(
                     view,
-                    PerformanceHudWindowConfig(xPx = saved.xPx, yPx = saved.yPx),
+                    PerformanceHudWindowConfig(xPx = saved.xPx, yPx = saved.yPx, dock = performanceHudDock),
                 )
                 startPerformanceHudSession(view)
             } catch (throwable: Throwable) {
@@ -483,7 +493,10 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                     ) { hud, accent -> hud.config.copy(accentColor = accent) }
                         .distinctUntilChanged()
                         .collect { config ->
+                            performanceHudStripEdge = config.stripEdge
+                            performanceHudDock = config.dock()
                             view.setConfig(config)
+                            windowController.setPerformanceHudDock(performanceHudDock)
                             // A bigger size can push the HUD off the screen; pull it back once it has been measured.
                             view.post { windowController.refreshPerformanceHudLayout() }
                         }
@@ -1264,3 +1277,6 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
         }
     }
 }
+
+/** The edge the HUD window docks to: the Strip's edge while Strip is the size, otherwise null. */
+internal fun FusionHudConfig.dock(): FusionEdge? = if (size.isDocked) stripEdge else null
