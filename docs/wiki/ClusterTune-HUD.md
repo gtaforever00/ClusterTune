@@ -20,7 +20,7 @@ The HUD hides when the screen turns off and returns after you unlock the device.
 | Gesture | What it does |
 | --- | --- |
 | Tap | Changes to the next size |
-| Drag | Moves the HUD |
+| Drag | Moves the HUD (not in Strip size) |
 | Long press | Locks or unlocks it. A locked HUD ignores taps and drags |
 
 The size, position and lock are saved. Touches on the HUD don't reach the game, even while it is locked.
@@ -35,8 +35,15 @@ The size, position and lock are saved. Touches on the HUD don't reach the game, 
 | **Minimal** | FPS and lows |
 | **Mega** | Everything in Full, plus every CPU core, swap, and the device's performance mode |
 | **Bar** | One line: FPS, GPU, CPU, memory, battery |
+| **Strip** | A band across the whole top or bottom of the screen: FPS, frame time and lows on the left, GPU, CPU and memory in the centre, battery and the time on the right |
 
 Every size can also show the time. **Settings → ClusterTune HUD** has the size, scale, background opacity and outline, plus a switch for each readout the chosen size can show. The frame rate graph and battery temperature start switched off.
+
+### Strip
+
+![The HUD in Strip size over a game](../screenshots/hud-strip.png)
+
+Strip sits flush with the top or bottom edge of the screen. Choose the edge under **Settings → ClusterTune HUD → Strip edge**; that choice appears while Strip is the selected size. When the status bar or navigation bar is shown, for example on the home screen, Strip sits next to it instead of covering it. In a fullscreen game it sits on the screen edge. Strip can't be dragged. A tap still changes the size, and the other sizes go back to where you left them. A long press still locks it. If a side of the strip has all its readouts switched off, that side is left out.
 
 ## What the numbers mean
 
@@ -57,4 +64,4 @@ Every size can also show the time. **Settings → ClusterTune HUD** has the size
 
 ## What it costs
 
-The HUD updates once a second, and only while it is on. On a Retroid Pocket 4 Pro running a game at 60 FPS in Full size, it used about 1.5% of the whole CPU, and the game's average frame rate changed by 0.1 FPS.
+The HUD updates once a second, and only while it is on. On a Retroid Pocket 4 Pro running a game at 60 FPS in Full size, it used about 1.5% of the whole CPU, and the game's average frame rate changed by 0.1 FPS. Strip, which redraws the whole screen width, used about 1% of one core more than Bar.
