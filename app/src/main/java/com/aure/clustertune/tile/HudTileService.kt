@@ -88,13 +88,13 @@ class HudTileService : TileService() {
             when (resolveHudTileTapAction(OverlayPermission.canDrawOverlays(applicationContext))) {
                 HudTileTapAction.TOGGLE_HUD -> toggleWithBridge()
                 HudTileTapAction.REQUEST_OVERLAY_PERMISSION -> {
-                    SingleToast.show(applicationContext, "Allow overlay access to show the Performance HUD", Toast.LENGTH_SHORT)
+                    SingleToast.show(applicationContext, "Allow overlay access to show the ClusterTune HUD", Toast.LENGTH_SHORT)
                     launchIntentAndCollapse(OverlayPermission.createSettingsIntent(applicationContext))
                 }
             }
         }.onFailure { throwable ->
             Log.e(TAG, "Failed to handle HUD tile tap", throwable)
-            SingleToast.show(applicationContext, throwable.message ?: "Failed to toggle the Performance HUD", Toast.LENGTH_SHORT)
+            SingleToast.show(applicationContext, throwable.message ?: "Failed to toggle the ClusterTune HUD", Toast.LENGTH_SHORT)
         }
     }
 
