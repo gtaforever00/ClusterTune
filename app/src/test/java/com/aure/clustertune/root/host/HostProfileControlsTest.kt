@@ -169,6 +169,73 @@ class HostProfileControlsTest {
         assertTrue(f.governorStore.value!!.nodes.isEmpty())
     }
 
+    /** The three nodes with the values and permissions read from a Retroid Pocket 4 Pro in Standard mode. */
+    private fun tunedFixture() = Fixture().also { f ->
+        MediatekTuning.NODES.zip(listOf("1" to 436, "2" to 384, "30" to 436)).forEach { (node, stock) ->
+            f.fs.values[node.path] = stock.first
+            f.fs.modes[node.path] = stock.second
+        }
+    }
+    private fun Fixture.tuning() = MediatekTuning.NODES.map { fs.values[it.path] }
+    private fun Fixture.stock() = request(max = 1200).copy(gpuMax = 1200, resetToStock = true)
+    private val tuned = listOf("15", "3", "37")
+    private val untuned = listOf("1", "2", "30")
+
+    @Test fun `a profile turns the device tuning on and stock turns it off`() {
+        val f = tunedFixture(); f.apply(f.request())
+        assertEquals(tuned, f.tuning())
+        assertEquals("900", f.fs.values["/cpu/max"])
+        f.apply(f.request(max = 600)) // Switching profiles keeps the first original.
+        assertEquals(tuned, f.tuning())
+        f.apply(f.stock())
+        assertEquals(untuned, f.tuning())
+        assertEquals(listOf(436, 384, 436), MediatekTuning.NODES.map { f.fs.mode(it.path) })
+        assertTrue(f.governorStore.value!!.nodes.isEmpty())
+    }
+
+    @Test fun `a full speed profile is tuned too`() {
+        val f = tunedFixture(); f.apply(f.request(max = 1200))
+        assertEquals(tuned, f.tuning())
+    }
+
+    @Test fun `tuning changed back by something else is put on again by the next profile`() {
+        val f = tunedFixture(); f.apply(f.request())
+        f.fs.values[MediatekTuning.NODES[1].path] = "2"
+        f.apply(f.request())
+        assertEquals(tuned, f.tuning())
+    }
+
+    @Test fun `tuning left by something else is not kept as the original`() {
+        val f = tunedFixture(); MediatekTuning.NODES.forEach { f.fs.values[it.path] = it.tuned }
+        f.apply(f.request()); f.apply(f.stock())
+        assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `a refused tuning write rolls everything back`() {
+        val f = tunedFixture(); f.fs.failOnce = MediatekTuning.NODES[2].path to "37"
+        assertTrue(runCatching { f.apply(f.request()) }.isFailure)
+        assertEquals(untuned, f.tuning())
+        assertEquals("1200", f.fs.values["/cpu/max"])
+    }
+
+    @Test fun `host replacement restores the tuning from its journal`() {
+        val f = tunedFixture(); f.apply(f.request())
+        HostGovernorSettings(f.fs, f.governorStore, "boot").recoverOrThrow(f.caps)
+        assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `auto tune steps leave the tuning alone`() {
+        val f = tunedFixture(); f.apply(f.request())
+        f.apply(ApplyRequest(listOf(600), null, false, cpuIds = listOf("policy0"), maximumsOnly = true))
+        assertEquals(tuned, f.tuning())
+    }
+
+    @Test fun `a device without every tuning node is left alone`() {
+        val f = tunedFixture(); f.fs.values.remove(MediatekTuning.NODES[0].path)
+        f.apply(f.request())
+        assertEquals(listOf(null, "2", "30"), f.tuning())
+    }
+
     @Test fun `auto tune maximum only steps cannot mutate optional controls`() {
         val f = Fixture()
         for (bad in listOf(f.request(min = 300), f.request(governor = "performance"),f.request(gpuGovernor = "performance"))) {

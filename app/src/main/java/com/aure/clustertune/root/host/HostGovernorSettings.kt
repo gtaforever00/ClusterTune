@@ -82,7 +82,10 @@ internal class FileGovernorSettingsStore(private val directory: File) : Governor
     override fun close() { lock.release(); file.close() }
 }
 
-/** Applies governors on existing profile events only; unspecified governors release our override. */
+/**
+ * Applies governors on existing profile events only; unspecified governors release our override.
+ * [MediatekTuning] nodes are handled the same way: every profile but Stock asks for them.
+ */
 class HostGovernorSettings internal constructor(
     private val fs: HostFilesystem,
     private val store: GovernorSettingsStore,
@@ -93,6 +96,7 @@ class HostGovernorSettings internal constructor(
     private fun paths(capabilities: HostCapabilities): Map<String, String> = buildMap {
         capabilities.cpus.forEach { cpu -> cpu.governorPath?.let { put(cpu.id, it) } }
         capabilities.gpu?.let { gpu -> gpu.governorPath?.let { put("gpu:${gpu.id}", it) } }
+        MediatekTuning.supported(fs).forEach { put(it.id, it.path) }
     }
     private fun persist() = store.save(GovernorRecord(bootId, owned.values.toList()))
 
@@ -126,6 +130,7 @@ class HostGovernorSettings internal constructor(
         val desired = buildMap<String, String> {
             capabilities.cpus.forEachIndexed { index, cpu -> request.cpuGovernors.getOrNull(index)?.let { put(cpu.id, it) } }
             capabilities.gpu?.let { gpu -> request.gpuGovernor?.let { put("gpu:${gpu.id}", it) } }
+            if (!request.resetToStock) MediatekTuning.NODES.forEach { if (it.id in allowed) put(it.id, it.tuned) }
         }
         if (desired.isEmpty() && owned.isEmpty()) {
             if (minimums != null) minimums.applyOrThrow(engine, capabilities, request)
@@ -152,7 +157,7 @@ class HostGovernorSettings internal constructor(
         try {
             changes.forEach { change ->
                 val original = owned[change.id]
-                owned[change.id] = OwnedGovernor(change.id, original?.original ?: change.before, change.target, original?.mode ?: change.mode)
+                owned[change.id] = OwnedGovernor(change.id, original?.original ?: MediatekTuning.original(change.id, change.before), change.target, original?.mode ?: change.mode)
                 persist() // Write-ahead ownership before a command may run.
                 attempted += change
                 check(fs.mutate(listOf(HostMutation.Chmod(change.path, change.mode or 0x80),
