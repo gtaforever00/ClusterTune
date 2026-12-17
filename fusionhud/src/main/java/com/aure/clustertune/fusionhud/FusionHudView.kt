@@ -21,7 +21,8 @@
  *    session time and the 0.01% low;
  *  - Mega shows one row per CPU cluster instead of one per core;
  *  - temperatures are degrees C only, with fixed amber and red points;
- *  - added the docked Strip size (2026-12-17, in progress).
+ *  - added the docked Strip size (2026-12-17): buildStrip, publishStrip, renderStripFrame and the
+ *    shared gpu/cpu/ram/bat section helpers that Bar now uses too.
  */
 
 package com.aure.clustertune.fusionhud
@@ -66,6 +67,7 @@ class FusionHudView(context: Context) : View(context) {
     private var fitFactor = 1f
     private var maxWidthPx = 0
     private var maxHeightPx = 0
+    private var stripEdge = FusionEdge.TOP
     private var bgOpacity = 0.8f
     private var outlineIntensity = 0.4f
     private var outlineFollowAccent = true
@@ -143,8 +145,8 @@ class FusionHudView(context: Context) : View(context) {
 
     private val lockController = HudLockController(context, this, object : HudLockController.Callbacks {
         override fun onTap() { cycleSize() }
-        override fun onDragBy(dx: Float, dy: Float) { this@FusionHudView.onDragBy?.invoke(dx, dy) }
-        override fun onMoved() { this@FusionHudView.onMoved?.invoke() }
+        override fun onDragBy(dx: Float, dy: Float) { if (!size.isDocked) this@FusionHudView.onDragBy?.invoke(dx, dy) }
+        override fun onMoved() { if (!size.isDocked) this@FusionHudView.onMoved?.invoke() }
         override fun onLockChanged(locked: Boolean) { this@FusionHudView.onLockChanged?.invoke(locked) }
     })
 
@@ -157,6 +159,7 @@ class FusionHudView(context: Context) : View(context) {
     /** Applies the look and the readout switches. */
     fun setConfig(config: FusionHudConfig) {
         size = config.size
+        stripEdge = config.stripEdge
         scale = config.scale.coerceIn(0.5f, 2f)
         bgOpacity = config.opacity.coerceIn(0f, 1f)
         outlineIntensity = config.outline.coerceIn(0f, 1f)
@@ -304,7 +307,7 @@ class FusionHudView(context: Context) : View(context) {
             FusionSize.MINIMAL -> buildMinimal(s)
             FusionSize.MEGA -> buildMega(s)
             FusionSize.BAR -> buildBar(s)
-            FusionSize.STRIP -> buildBar(s) // placeholder until buildStrip (strip plan step 2)
+            FusionSize.STRIP -> buildStrip(s)
         }
     }
 
@@ -324,7 +327,15 @@ class FusionHudView(context: Context) : View(context) {
         val inset: Float, val w: Float, val h: Float, val chamfer: Float,
         val dividers: List<NSeg>, val underlines: List<NSeg>, val stripes: List<NStripe>,
         val accents: List<NSeg>, val tiles: List<NTile>,
-    )
+        /** Non-null for the docked Strip: the screen edge it sits on. */
+        val dock: FusionEdge? = null,
+    ) {
+        /** Where the panel's own (0, 0) sits in the view. A docked panel is flush with its edge. */
+        val offX: Float get() = if (dock != null) 0f else inset
+        val offY: Float get() = if (dock == FusionEdge.TOP) 0f else inset
+        val bmpW: Float get() = if (dock != null) w else w + 2f * inset
+        val bmpH: Float get() = if (dock != null) h + inset else h + 2f * inset
+    }
     private data class NeonStyle(val bgAlpha: Int, val strokeW: Float, val colA: Int, val colB: Int)
     /** A stripe set to place: [anchor] = STRIPE_AT (v = content x, moves with the content),
      *  STRIPE_LEFT / STRIPE_RIGHT (next to a cut corner), STRIPE_MID (v = fraction of the width),
@@ -1021,6 +1032,125 @@ class FusionHudView(context: Context) : View(context) {
     // One thin strip with every reading in a line, sections split by dividers (user 2026-12-15:
     // "short size, metrics selectable as usual to be full as well"). Shares the switches of the other
     // sizes. Order: FPS · ms | graph | GPU | CPU | RAM | BAT | clock.
+    // Sections shared by Bar and Strip; null when the readout is off or has nothing to show.
+    private fun gpuSection(s: FusionHudData, px: Float, unitPx: Float): List<Span>? {
+        if (!(showGPU || (showGpuTemp && s.gpuTempC != null))) return null
+        return ArrayList<Span>().apply {
+            add(Span("GPU ", colGpu, px))
+            if (showGPU) add(Span("${s.gpuPercent ?: "—"}%", colGpu, px))
+            if (showGpuTemp) pillTemp(s.gpuTempC, FusionSensor.GPU, px, unitPx).let {
+                if (it.isNotEmpty()) { if (showGPU) add(Span(" · ", colDim, px)); addAll(it) }
+            }
+        }
+    }
+    private fun cpuSection(s: FusionHudData, px: Float, unitPx: Float): List<Span>? {
+        if (!(showCPU || (showCpuTemp && s.cpuTempC != null))) return null
+        return ArrayList<Span>().apply {
+            add(Span("CPU ", colCpu, px))
+            if (showCPU) add(Span("${s.cpuPercent ?: "—"}%", colCpu, px))
+            if (showCpuTemp) pillTemp(s.cpuTempC, FusionSensor.CPU, px, unitPx).let {
+                if (it.isNotEmpty()) { if (showCPU) add(Span(" · ", colDim, px)); addAll(it) }
+            }
+        }
+    }
+    private fun ramSection(s: FusionHudData, px: Float, unitPx: Float): List<Span>? =
+        if (showRAM && s.hasRam) listOf(Span("RAM ", colRam, px)) + usedTotal(s.ramUsedText, s.ramTotalText, px, unitPx) else null
+    private fun batSection(s: FusionHudData, px: Float, unitPx: Float): List<Span>? {
+        val l = ArrayList<Span>()
+        if (showBattery) s.batteryPercent?.let { l += Span("$it%", colBat, px) }
+        if (showBatteryTemp) pillTemp(s.batteryTempC, FusionSensor.BATTERY, px, unitPx).let {
+            if (it.isNotEmpty()) { if (l.isNotEmpty()) l += Span(" · ", colDim, px); l += it }
+        }
+        if (showPower && s.wattsShown != null) { if (l.isNotEmpty()) l += Span(" · ", colDim, px); l += Span("${fmt1(s.wattsShown ?: 0f)}W", colValue, px) }
+        return if (l.isEmpty()) null else listOf(Span("BAT ", colBat, px)) + l
+    }
+
+    // ---- Strip (docked, full width) -----------------------------------------------------------------
+    /**
+     * Strip: a flat band across the whole screen width, docked to the top or bottom edge. Three
+     * zones: FPS, graph and lows at the left edge; GPU, CPU and RAM in the centre; battery and clock
+     * at the right edge. A zone with nothing to show is left out. If the zones do not fit, they first
+     * close up to a small gap, then the fit factor shrinks everything.
+     */
+    private fun buildStrip(s: FusionHudData) {
+        val px = sp(11.5f); val unitPx = px * 0.7f; val bigPx = sp(19f)
+        val h = sp(26f); val pad = sp(12f); val sgap = sp(9f); val graphW = sp(56f)
+        val minGap = sp(12f); val roomyGap = sp(24f)
+        val clockSec: List<Span> = ArrayList()   // a marker of its own (compared by identity)
+
+        val left = ArrayList<List<Span>?>()
+        if (showFPS) {
+            left += listOf(Span(fpsText(fpsNow), colValue, bigPx), Span(" fps", colDim, sp(9.5f)),
+                Span("   ", colDim, px)) + msSpans(px)
+            if (showGraph) left += null
+            left += listOf(Span("1% ", colDim, px), Span(lowText(s.low1Fps) ?: "—", colFps, px),
+                Span("   ", colDim, px), Span("0.1% ", colDim, px), Span(lowText(s.low01Fps) ?: "—", colFps, px))
+        }
+        val mid = ArrayList<List<Span>?>()
+        gpuSection(s, px, unitPx)?.let { mid += it }
+        cpuSection(s, px, unitPx)?.let { mid += it }
+        ramSection(s, px, unitPx)?.let { mid += it }
+        val right = ArrayList<List<Span>?>()
+        batSection(s, px, unitPx)?.let { right += it }
+        if (showClockTime) right += clockSec
+        if (left.isEmpty() && mid.isEmpty() && right.isEmpty()) { contentW = 0f; contentH = 0f; return }
+
+        fun secW(sec: List<Span>?): Float = when {
+            sec == null -> graphW
+            sec === clockSec -> clockW(px)
+            else -> runWidth(sec)
+        }
+        fun zoneW(z: List<List<Span>?>): Float =
+            if (z.isEmpty()) 0f else z.sumOf { secW(it).toDouble() }.toFloat() + (z.size - 1) * 2f * sgap
+        val wl = zoneW(left); val wm = zoneW(mid); val wr = zoneW(right)
+        val zones = listOf(left, mid, right).count { it.isNotEmpty() }
+        val need = 2f * pad + wl + wm + wr + (zones - 1) * minGap
+        val natural = need + (zones - 1) * (roomyGap - minGap)
+        val w = if (maxWidthPx > 0) max(maxWidthPx.toFloat(), need) else natural
+
+        val d = NeonDraft()
+        fun placeZone(x0: Float, z: List<List<Span>?>) {
+            var x = x0
+            for ((i, sec) in z.withIndex()) {
+                when {
+                    sec == null -> { d.graph = RectF(x, h * 0.2f, x + graphW, h * 0.8f); x += graphW }
+                    sec === clockSec -> { placeClock(d, x, h / 2f + capH(px) / 2f, px); x += clockW(px) }
+                    else -> {
+                        val big = sec.maxOfOrNull { it.sizePx } ?: px
+                        x = placeRun(x, h / 2f + capH(big) / 2f, sec)
+                    }
+                }
+                if (i < z.size - 1) {
+                    x += sgap
+                    d.dividers += NSeg(x, h * 0.22f, x, h * 0.78f)
+                    x += sgap
+                }
+            }
+        }
+        if (left.isNotEmpty()) placeZone(pad, left)
+        val rightX = w - pad - wr
+        if (right.isNotEmpty()) placeZone(rightX, right)
+        if (mid.isNotEmpty()) {
+            val lo = if (left.isNotEmpty()) pad + wl + minGap else pad
+            val hi = (if (right.isNotEmpty()) rightX - minGap else w - pad) - wm
+            placeZone((w / 2f - wm / 2f).coerceIn(lo, max(lo, hi)), mid)
+        }
+        publishStrip(d, w, h)
+    }
+
+    /** Like [publishNeon] for the docked band: no cut corners, no side inset, glow room only on the
+     *  edge that faces the game. */
+    private fun publishStrip(d: NeonDraft, w: Float, h: Float) {
+        val glowRoom = sp(7f)
+        neonPanel = NeonPanel(glowRoom, w, h, 0f, d.dividers.toList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), dock = stripEdge)
+        neonClocks = d.clocks.toList()
+        neonBars = d.bars.toList()
+        graphRect = d.graph
+        contentW = w
+        contentH = h + glowRoom
+    }
+
     private fun buildBar(s: FusionHudData) {
         val px = sp(11.5f); val unitPx = px * 0.7f; val bigPx = sp(19f)
         val h = sp(34f); val chamfer = h * 0.36f
@@ -1033,30 +1163,10 @@ class FusionHudView(context: Context) : View(context) {
                 Span("   ", colDim, px)) + msSpans(px)
             if (showGraph) secs += null
         }
-        if (showGPU || (showGpuTemp && s.gpuTempC != null)) secs += ArrayList<Span>().apply {
-            add(Span("GPU ", colGpu, px))
-            if (showGPU) add(Span("${s.gpuPercent ?: "—"}%", colGpu, px))
-            if (showGpuTemp) pillTemp(s.gpuTempC, FusionSensor.GPU, px, unitPx).let {
-                if (it.isNotEmpty()) { if (showGPU) add(Span(" · ", colDim, px)); addAll(it) }
-            }
-        }
-        if (showCPU || (showCpuTemp && s.cpuTempC != null)) secs += ArrayList<Span>().apply {
-            add(Span("CPU ", colCpu, px))
-            if (showCPU) add(Span("${s.cpuPercent ?: "—"}%", colCpu, px))
-            if (showCpuTemp) pillTemp(s.cpuTempC, FusionSensor.CPU, px, unitPx).let {
-                if (it.isNotEmpty()) { if (showCPU) add(Span(" · ", colDim, px)); addAll(it) }
-            }
-        }
-        if (showRAM && s.hasRam) secs += listOf(Span("RAM ", colRam, px)) + usedTotal(s.ramUsedText, s.ramTotalText, px, unitPx)
-        run {
-            val l = ArrayList<Span>()
-            if (showBattery) s.batteryPercent?.let { l += Span("$it%", colBat, px) }
-            if (showBatteryTemp) pillTemp(s.batteryTempC, FusionSensor.BATTERY, px, unitPx).let {
-                if (it.isNotEmpty()) { if (l.isNotEmpty()) l += Span(" · ", colDim, px); l += it }
-            }
-            if (showPower && s.wattsShown != null) { if (l.isNotEmpty()) l += Span(" · ", colDim, px); l += Span("${fmt1(s.wattsShown ?: 0f)}W", colValue, px) }
-            if (l.isNotEmpty()) secs += listOf(Span("BAT ", colBat, px)) + l
-        }
+        gpuSection(s, px, unitPx)?.let { secs += it }
+        cpuSection(s, px, unitPx)?.let { secs += it }
+        ramSection(s, px, unitPx)?.let { secs += it }
+        batSection(s, px, unitPx)?.let { secs += it }
         if (showClockTime) secs += clockSec
         if (secs.isEmpty()) { contentW = 0f; contentH = 0f; return }
 
@@ -1147,11 +1257,12 @@ class FusionHudView(context: Context) : View(context) {
 
     private fun renderNeonFrame(np: NeonPanel, st: NeonStyle): Bitmap {
         val bmp = Bitmap.createBitmap(
-            kotlin.math.ceil(np.w + 2f * np.inset).toInt().coerceAtLeast(1),
-            kotlin.math.ceil(np.h + 2f * np.inset).toInt().coerceAtLeast(1),
+            kotlin.math.ceil(np.bmpW).toInt().coerceAtLeast(1),
+            kotlin.math.ceil(np.bmpH).toInt().coerceAtLeast(1),
             Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.translate(np.inset, np.inset)
+        c.translate(np.offX, np.offY)
+        if (np.dock != null) { renderStripFrame(c, np, st); return bmp }
         val w = np.w; val h = np.h; val ch = np.chamfer
         val outer = octagon(0f, 0f, w, h, ch)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1229,6 +1340,42 @@ class FusionHudView(context: Context) : View(context) {
         return bmp
     }
 
+    /** The Strip's frame, drawn into [c] (already moved to the panel origin): a flat band, a faint accent
+     *  tint at the screen edge, the dividers, and one two-tone line with a glow on the edge facing the game. */
+    private fun renderStripFrame(c: Canvas, np: NeonPanel, st: NeonStyle) {
+        val w = np.w; val h = np.h
+        val top = np.dock == FusionEdge.TOP
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(st.bgAlpha, 3, 8, 12)
+        c.drawRect(0f, 0f, w, h, p)
+        if (st.bgAlpha > 0) {
+            val y0 = if (top) 0f else h; val y1 = if (top) h * 0.7f else h * 0.3f
+            p.shader = LinearGradient(0f, y0, 0f, y1, withAlpha(st.colA, st.bgAlpha * 22 / 255),
+                Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w, h, p)
+            p.shader = null
+        }
+        p.style = Paint.Style.STROKE; p.strokeWidth = max(1f, sp(1f))
+        p.color = if (st.strokeW > 0f) withAlpha(st.colA, 95) else Color.argb(70, 200, 200, 200)
+        for (dv in np.dividers) c.drawLine(dv.x0, dv.y0, dv.x1, dv.y1, p)
+
+        if (st.strokeW <= 0f) return   // outline slider at 0: no line, no glow
+
+        val lineY = if (top) h else 0f
+        val shader = LinearGradient(0f, 0f, w, 0f,
+            intArrayOf(st.colA, st.colA, st.colB), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = st.strokeW * 2.4f
+            this.shader = shader; alpha = 170; maskFilter = BlurMaskFilter(sp(4.5f), BlurMaskFilter.Blur.NORMAL)
+        }
+        c.drawLine(0f, lineY, w, lineY, glow)
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = st.strokeW; this.shader = shader
+        }
+        c.drawLine(0f, lineY, w, lineY, line)
+    }
+
     private fun drawNeon(canvas: Canvas, np: NeonPanel) {
         val st = neonStyleNow ?: neonStyle()
         val key = Pair(np, st)
@@ -1236,7 +1383,7 @@ class FusionHudView(context: Context) : View(context) {
             ?: renderNeonFrame(np, st).also { neonFrame = it; neonFrameKey = key }
         canvas.drawBitmap(frame, 0f, 0f, null)
         canvas.save()
-        canvas.translate(np.inset, np.inset)
+        canvas.translate(np.offX, np.offY)
         // core usage bars (Mega)
         for (b in neonBars) {
             fillPaint.color = Color.argb(22, 255, 255, 255)

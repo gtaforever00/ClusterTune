@@ -133,4 +133,37 @@ class FusionHudRenderTest {
         )
         assertEquals(0, view.measuredWidth)
     }
+
+    // ---- Strip --------------------------------------------------------------------------------
+
+    private fun renderStrip(
+        name: String, screenW: Int, edge: FusionEdge = FusionEdge.TOP, scale: Float = 1f,
+        data: FusionHudData = full, config: FusionHudConfig = FusionHudConfig(),
+    ): Pair<Int, Int> {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val view = FusionHudView(context)
+        view.setConfig(config.copy(size = FusionSize.STRIP, stripEdge = edge, scale = scale, showGraph = true, showBatteryTemp = false))
+        view.setMaxSize(screenW, 750)
+        repeat(20) { view.setData(data.copy(fps = data.fps + (it % 5))) }
+        val spec = View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.AT_MOST)
+        view.measure(spec, spec)
+        val w = view.measuredWidth; val h = view.measuredHeight
+        if (w > 0 && h > 0) {
+            view.layout(0, 0, w, h)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(bmp).also { it.drawColor(0xFF20242B.toInt()) }.let(view::draw)
+            outDir.mkdirs()
+            File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        return w to h
+    }
+
+    @Test
+    fun stripFillsTheScreenWidthOnBothEdges() {
+        val a = renderStrip("strip_top", 1334, FusionEdge.TOP)
+        val b = renderStrip("strip_bottom", 1334, FusionEdge.BOTTOM)
+        assertEquals(1334, a.first)
+        assertEquals(1334, b.first)
+        assertEquals(a.second, b.second)
+    }
 }
