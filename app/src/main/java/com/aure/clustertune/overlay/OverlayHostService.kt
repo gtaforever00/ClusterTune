@@ -472,6 +472,7 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
 
     /** Feeds the HUD once a second and keeps its look in step with the saved settings. */
     private fun startPerformanceHudSession(view: FusionHudView) {
+        val fpsAverage = HudFpsAverage()
         performanceHudSessionJob?.cancel()
         performanceHudSessionJob = lifecycleScope.launch {
             coroutineScope {
@@ -499,13 +500,14 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                     while (true) {
                         performanceHudRefreshRateFps.value = currentPerformanceHudRefreshRateFps()
                         val system = withContext(Dispatchers.IO) { hudSystemReader.read() }
+                        val data = buildFusionHudData(
+                            telemetry = performanceHudTelemetry.value.sample,
+                            autoTune = AdaptiveTuneRuntime.state.value,
+                            policies = performanceHudPolicies.value,
+                            system = system,
+                        )
                         view.setData(
-                            buildFusionHudData(
-                                telemetry = performanceHudTelemetry.value.sample,
-                                autoTune = AdaptiveTuneRuntime.state.value,
-                                policies = performanceHudPolicies.value,
-                                system = system,
-                            ),
+                            data.copy(fpsAvg = fpsAverage.add(data.fps, performanceHudForeground.value?.packageName)),
                         )
                         delay(PERFORMANCE_HUD_SAMPLE_INTERVAL_MS)
                     }
