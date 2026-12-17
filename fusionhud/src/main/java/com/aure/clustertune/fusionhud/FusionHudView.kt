@@ -22,7 +22,8 @@
  *  - Mega shows one row per CPU cluster instead of one per core;
  *  - temperatures are degrees C only, with fixed amber and red points;
  *  - added the docked Strip size (2026-12-17): buildStrip, publishStrip, renderStripFrame and the
- *    shared gpu/cpu/ram/bat section helpers that Bar now uses too.
+ *    shared gpu/cpu/ram/bat section helpers that Bar now uses too;
+ *  - the display density is read again when it changes (wm density).
  */
 
 package com.aure.clustertune.fusionhud
@@ -58,7 +59,15 @@ import kotlin.math.roundToInt
  */
 class FusionHudView(context: Context) : View(context) {
 
-    private val density = resources.displayMetrics.density
+    // Read again when the display density changes (wm density, a new display size), so the HUD keeps its
+    // size in dp instead of the pixel size it was first built at.
+    private var density = resources.displayMetrics.density
+    private fun syncDensity(): Boolean {
+        val now = resources.displayMetrics.density
+        if (now == density) return false
+        density = now
+        return true
+    }
 
     // ---- Config -----------------------------------------------------------
     private var size = FusionSize.PILL
@@ -193,6 +202,11 @@ class FusionHudView(context: Context) : View(context) {
         rebuildAndInvalidate()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        if (syncDensity()) rebuildAndInvalidate()
+    }
+
     override fun onDetachedFromWindow() {
         neonFrame = null; neonFrameKey = null
         super.onDetachedFromWindow()
@@ -208,7 +222,8 @@ class FusionHudView(context: Context) : View(context) {
      * smaller to fit; 0 means no limit. Returns true when the limit changed. Main thread.
      */
     fun setMaxSize(widthPx: Int, heightPx: Int): Boolean {
-        if (widthPx == maxWidthPx && heightPx == maxHeightPx) return false
+        val densityChanged = syncDensity()
+        if (widthPx == maxWidthPx && heightPx == maxHeightPx && !densityChanged) return false
         maxWidthPx = widthPx
         maxHeightPx = heightPx
         rebuildAndInvalidate()
