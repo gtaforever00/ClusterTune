@@ -2,6 +2,10 @@
     <string name="app_name">ClusterTune</string>
     <string name="tile_label">ClusterTune</string>
     <string name="tile_title">ClusterTune</string>
+    <string name="hud_tile_label">Performance HUD</string>
+    <string name="hud_tile_subtitle_on">On</string>
+    <string name="hud_tile_subtitle_off">Off</string>
+    <string name="settings_add_hud_tile">Add Performance HUD tile</string>
     <string name="tile_state_manual">Manual</string>
     <string name="tile_state_unavailable">Unavailable</string>
     <string name="settings_title">Settings</string>

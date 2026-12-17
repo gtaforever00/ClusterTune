@@ -114,6 +114,7 @@ fun SettingsScreen(
     onExportProfiles: () -> Unit,
     onImportProfiles: () -> Unit,
     onRequestAddQuickSettingsTile: () -> Unit,
+    onRequestAddHudTile: () -> Unit,
     canRequestAddQuickSettingsTile: Boolean,
     canDrawOverlays: Boolean,
     onOpenOverlayPermissionSettings: () -> Unit,
@@ -281,6 +282,12 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.settings_add_tile))
                 }
+                OutlinedButton(
+                    onClick = onRequestAddHudTile,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_add_hud_tile))
+                }
             }
             Text(
                 text = stringResource(R.string.settings_add_tile_from_editor),
@@ -289,8 +296,7 @@ fun SettingsScreen(
             )
             SettingsControlGroup(label = stringResource(R.string.settings_single_tap)) {
                 TileBehaviorSelector(
-                    selected = settings.effectiveTileTapBehavior,
-                    autoTuneEnabled = settings.autoTuneEnabled,
+                    selected = settings.tileTapBehavior,
                     onChange = onTileTapBehaviorChange,
                 )
             }
@@ -587,7 +593,6 @@ private fun SleepProfileSelector(
 @Composable
 internal fun TileBehaviorSelector(
     selected: TileInteractionBehavior,
-    autoTuneEnabled: Boolean,
     onChange: (TileInteractionBehavior) -> Unit,
 ) {
     Column(
@@ -609,18 +614,6 @@ internal fun TileBehaviorSelector(
                 title = stringResource(R.string.settings_profile_picker),
                 selected = selected == TileInteractionBehavior.SHOW_PROFILE_PICKER,
                 onClick = { onChange(TileInteractionBehavior.SHOW_PROFILE_PICKER) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (autoTuneEnabled) Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TileBehaviorOption(
-                title = stringResource(R.string.settings_performance_hud),
-                selected = selected == TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD,
-                onClick = { onChange(TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD) },
                 modifier = Modifier.weight(1f),
             )
         }

@@ -77,7 +77,7 @@ class LetterControlsDeviceTest {
             }
             for (behavior in TileInteractionBehavior.entries) scenario("32_tile_$behavior") {
                 launchC()
-                settings.persistAutoTuneEnabled(behavior == TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD)
+                settings.persistAutoTuneEnabled(false)
                 settings.persistTileTapBehavior(behavior)
                 OverlayHostService.dismiss(context); delay(300)
                 val before = container.hostClient.readSnapshot().getOrThrow().state
@@ -93,11 +93,6 @@ class LetterControlsDeviceTest {
                         assertTrue("overlay keeps input focus with the underlying app", "ClusterTune overlay" in titles())
                         click("Close")
                         await("dismiss closes overlay") { "ClusterTune overlay" !in titles() }
-                    }
-                    TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD -> {
-                        await("tile opens HUD") { "ClusterTune performance HUD" in titles() }
-                        settings.persistAutoTuneEnabled(false)
-                        await("disable closes HUD") { "ClusterTune performance HUD" !in titles() }
                     }
                     TileInteractionBehavior.CYCLE_PROFILES -> {
                         await("tile changes CPU limits") { container.hostClient.readSnapshot().getOrThrow().state.cpuMax != before.cpuMax }

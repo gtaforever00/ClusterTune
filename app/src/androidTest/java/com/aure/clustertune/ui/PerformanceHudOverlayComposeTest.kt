@@ -1,9 +1,7 @@
 package com.aure.clustertune.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.mutableStateOf
 import com.aure.clustertune.model.AppSettings
-import com.aure.clustertune.model.TileInteractionBehavior
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -34,23 +32,17 @@ class PerformanceHudOverlayComposeTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun hudTileOptionFollowsExperimentalSetting() {
-        val settings = mutableStateOf(AppSettings(tileTapBehavior = TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD))
+    fun tapActionsDoNotOfferThePerformanceHud() {
         composeRule.setContent {
             MaterialTheme {
                 TileBehaviorSelector(
-                    selected = settings.value.effectiveTileTapBehavior,
-                    autoTuneEnabled = settings.value.autoTuneEnabled,
+                    selected = AppSettings().tileTapBehavior,
                     onChange = {},
                 )
             }
         }
         composeRule.onNodeWithText("Performance HUD").assertDoesNotExist()
         composeRule.onNodeWithText("Quick tuner").assertIsDisplayed()
-        composeRule.runOnIdle { settings.value = settings.value.copy(autoTuneEnabled = true) }
-        composeRule.onNodeWithText("Performance HUD").assertIsDisplayed()
-        composeRule.runOnIdle { settings.value = settings.value.copy(autoTuneEnabled = false) }
-        composeRule.onNodeWithText("Performance HUD").assertDoesNotExist()
     }
 
     @Test

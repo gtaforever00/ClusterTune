@@ -84,7 +84,6 @@ internal fun isTileProfileActive(state: EffectiveProfileState?): Boolean =
 
 internal enum class TileTapAction {
     SHOW_DIALOG,
-    TOGGLE_PERFORMANCE_HUD,
     SHOW_PROFILE_PICKER,
     OPEN_APP,
     CYCLE_PROFILES,
@@ -96,8 +95,6 @@ internal fun resolveTileTapAction(
 ): TileTapAction = when (behavior) {
     TileInteractionBehavior.SHOW_DIALOG ->
         if (canDrawOverlays) TileTapAction.SHOW_DIALOG else TileTapAction.REQUEST_OVERLAY_PERMISSION
-    TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD ->
-        if (canDrawOverlays) TileTapAction.TOGGLE_PERFORMANCE_HUD else TileTapAction.REQUEST_OVERLAY_PERMISSION
     TileInteractionBehavior.SHOW_PROFILE_PICKER ->
         if (canDrawOverlays) TileTapAction.SHOW_PROFILE_PICKER else TileTapAction.REQUEST_OVERLAY_PERMISSION
     TileInteractionBehavior.OPEN_APP -> TileTapAction.OPEN_APP
@@ -137,7 +134,7 @@ class PerformanceTileService : TileService() {
                 combine(storage.profiles, storage.lastAppliedDisplayProfileId, storage.selectedProfileId) {
                         profiles, appliedId, selectedId -> Triple(profiles, appliedId, selectedId)
                 },
-                container.settingsStorage.settings.map { it.effectiveTileTapBehavior }.distinctUntilChanged(),
+                container.settingsStorage.settings.map { it.tileTapBehavior }.distinctUntilChanged(),
                 AdaptiveTuneRuntime.state.map { it.active to it.targetFps }.distinctUntilChanged(),
             ) { _, _, behavior, _ ->
                 cachedTileTapBehavior = behavior
@@ -195,7 +192,7 @@ class PerformanceTileService : TileService() {
                         ?: storage.selectedProfileId.first()
                     Triple(effective, profiles, fallbackId) to settings
                 }
-                cachedTileTapBehavior = settings.effectiveTileTapBehavior
+                cachedTileTapBehavior = settings.tileTapBehavior
                 val (effective, profiles, fallbackId) = state
                 val resolved = resolveEffectiveTileState(effective, profiles, fallbackId, AdaptiveTuneRuntime.state.value)
                 val presentation = buildTilePresentation(resolved, settings)
@@ -237,7 +234,7 @@ class PerformanceTileService : TileService() {
             )
         }
         val currentName = state.name
-        if (settings.effectiveTileTapBehavior != TileInteractionBehavior.CYCLE_PROFILES) {
+        if (settings.tileTapBehavior != TileInteractionBehavior.CYCLE_PROFILES) {
             return TilePresentation(
                 label = getString(R.string.tile_title),
                 subtitle = currentName,
@@ -276,8 +273,8 @@ class PerformanceTileService : TileService() {
                 cacheLoadJob = serviceScope.launch {
                     try {
                         val settings = withContext(Dispatchers.IO) { container.settingsStorage.settings.first() }
-                        cachedTileTapBehavior = settings.effectiveTileTapBehavior
-                        dispatchTap(settings.effectiveTileTapBehavior)
+                        cachedTileTapBehavior = settings.tileTapBehavior
+                        dispatchTap(settings.tileTapBehavior)
                     } catch (error: Throwable) {
                         if (error !is kotlinx.coroutines.CancellationException) {
                             showToast(error.message ?: "Unable to read tile settings")
@@ -298,10 +295,6 @@ class PerformanceTileService : TileService() {
                 TileTapAction.SHOW_DIALOG -> showOverlayWithBridge(
                     launch = { OverlayHostService.showCompactTuner(it) },
                     fallback = ::showOverlayAndCollapse,
-                )
-                TileTapAction.TOGGLE_PERFORMANCE_HUD -> showOverlayWithBridge(
-                    launch = { OverlayHostService.togglePerformanceHud(it) },
-                    fallback = ::togglePerformanceHudAndCollapse,
                 )
                 TileTapAction.SHOW_PROFILE_PICKER -> showOverlayWithBridge(
                     launch = { OverlayHostService.showProfilePicker(it) },
@@ -355,13 +348,6 @@ class PerformanceTileService : TileService() {
     private fun showProfilePickerOverlayAndCollapse() {
         launchIntentAndCollapse(
             TileControlActivity.createProfilePickerOverlayIntent(applicationContext),
-        )
-    }
-
-    @Suppress("DEPRECATION")
-    private fun togglePerformanceHudAndCollapse() {
-        launchIntentAndCollapse(
-            TileControlActivity.createPerformanceHudOverlayIntent(applicationContext),
         )
     }
 
