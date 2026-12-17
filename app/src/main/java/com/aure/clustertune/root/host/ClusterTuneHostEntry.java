@@ -1212,6 +1212,7 @@ public final class ClusterTuneHostEntry {
             reply.writeInt(value.getFrameStale() ? 1 : 0);
             writeOptionalIntList(reply, value.getCpuLoadPermille(), 64);
             writeOptionalLongList(reply, value.getCpuClockKHz(), 64);
+            writeOptionalIntList(reply, value.getCoreLoadPermille(), 64);
             writeOptionalInt(reply, value.getGpuBusyPermille());
             writeOptionalLong(reply, value.getGpuClockHz());
             List<HostThermalReading> thermal = value.getThermal();

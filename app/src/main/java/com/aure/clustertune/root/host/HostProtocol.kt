@@ -3,7 +3,7 @@ package com.aure.clustertune.root.host
 /** Private wire contract between ClusterTune and its persistent privileged host. */
 object HostProtocol {
     const val DESCRIPTOR = "com.aure.clustertune.root.host.IClusterTuneHost"
-    const val VERSION = 18
+    const val VERSION = 19
     const val SERVICE_PREFIX = "clustertune.host."
     const val PING = 1
     const val HOST_IDENTITY = 2
@@ -222,6 +222,8 @@ data class HostAutoTelemetry(
     /** Average frame rate of the slowest 1% and 0.1% of frames in the last minute, in milli-FPS. */
     val fps1PercentLowMilli: Int? = null,
     val fps01PercentLowMilli: Int? = null,
+    /** Load of each CPU core in permille, indexed by CPU number (not by policy). Empty when unreadable. */
+    val coreLoadPermille: List<Int?> = emptyList(),
 )
 
 /** Returned by every session command so stale IDs and unsupported devices remain typed. */

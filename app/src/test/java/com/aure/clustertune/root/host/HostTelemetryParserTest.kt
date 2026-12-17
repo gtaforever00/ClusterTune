@@ -139,6 +139,14 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `core loads cover every cpu up to the highest and keep gaps null`() {
+        val before = HostTelemetryParsers.procStat("cpu 0 0 0 0 0 0 0 0\ncpu0 0 0 0 100 0 0 0 0\ncpu2 0 0 0 100 0 0 0 0\n")
+        val after = HostTelemetryParsers.procStat("cpu 0 0 0 0 0 0 0 0\ncpu0 50 0 0 150 0 0 0 0\ncpu2 0 0 0 200 0 0 0 0\n")
+        assertEquals(listOf(500, null, 0), HostTelemetryParsers.coreLoadsPermille(before, after))
+        assertEquals(emptyList<Int?>(), HostTelemetryParsers.coreLoadsPermille(before, emptyMap()))
+    }
+
+    @Test
     fun `proc stat provides aggregate and per cpu deltas`() {
         val before = HostTelemetryParsers.procStat("cpu 10 0 10 80 0 0 0 0\ncpu0 5 0 5 40 0 0 0 0\n")
         val after = HostTelemetryParsers.procStat("cpu 20 0 20 160 0 0 0 0\ncpu0 10 0 10 80 0 0 0 0\n")

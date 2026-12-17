@@ -234,6 +234,15 @@ object HostTelemetryParsers {
         return (((total - idle).coerceIn(0L, total) * 1000L) / total).toInt()
     }
 
+    /** Load of CPU 0 up to the highest core in [current], one entry per core, null where unreadable. */
+    fun coreLoadsPermille(
+        previous: Map<Int?, HostCpuTicks>,
+        current: Map<Int?, HostCpuTicks>,
+    ): List<Int?> {
+        val highest = current.keys.filterNotNull().maxOrNull() ?: return emptyList()
+        return List((highest + 1).coerceAtMost(64)) { id -> cpuLoadPermille(previous[id], current[id]) }
+    }
+
     fun cpuPolicyLoadPermille(
         previous: Map<Int?, HostCpuTicks>,
         current: Map<Int?, HostCpuTicks>,
@@ -373,6 +382,7 @@ data class HostRawTelemetry(
     /** Average frame rate of the slowest 1% and 0.1% of frames in the last minute, in milli-FPS. */
     val fps1PercentLowMilli: Int? = null,
     val fps01PercentLowMilli: Int? = null,
+    val coreLoadPermille: List<Int?> = emptyList(),
 )
 
 /**
@@ -522,6 +532,7 @@ class SystemHostTelemetrySource(
             if (ids.isEmpty()) aggregateLoad
             else HostTelemetryParsers.cpuPolicyLoadPermille(previousCpu, cpuNow, ids) ?: aggregateLoad
         }
+        val coreLoads = HostTelemetryParsers.coreLoadsPermille(previousCpu, cpuNow)
         previousCpu = cpuNow
         val gpuLoad = HostTelemetryParsers.gpuBusyPermille(readGpuBusy())
         val cpuClocks = hostCapabilities.cpus.map { cpu -> cpu.curPath?.let { fs.read(it)?.toLongOrNull()?.takeIf { value -> value >= 0L } } }
@@ -556,6 +567,7 @@ class SystemHostTelemetrySource(
             unsupportedMetrics = unsupported,
             fps1PercentLowMilli = frame.fps1LowMilli,
             fps01PercentLowMilli = frame.fps01LowMilli,
+            coreLoadPermille = coreLoads,
         )
     }
 

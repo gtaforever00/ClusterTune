@@ -715,6 +715,9 @@ class ClusterTuneHostClient(
         val cpuClocks = readOptionalLongList(parcel, 64, "CPU clocks").onEach { value ->
             if (value != null) require(value >= 0L) { "invalid CPU clock" }
         }
+        val coreLoads = readOptionalIntList(parcel, 64, "core load").onEach { value ->
+            if (value != null) require(value in 0..1000) { "invalid core load" }
+        }
         val gpuBusy = readOptionalInt(parcel, "GPU busy")?.also { require(it in 0..1000) }
         val gpuClock = readOptionalLong(parcel, "GPU clock")?.also { require(it >= 0L) }
         val thermalCount = readCount(parcel, HostProtocol.MAX_THERMAL_READINGS, "thermal readings")
@@ -745,6 +748,7 @@ class ClusterTuneHostClient(
             unsupportedMetrics = unsupported,
             fps1PercentLowMilli = fps1Low,
             fps01PercentLowMilli = fps01Low,
+            coreLoadPermille = coreLoads,
         )
     }
 
