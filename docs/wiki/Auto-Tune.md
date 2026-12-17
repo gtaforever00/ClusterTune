@@ -7,9 +7,11 @@ Auto Tune is experimental. You give an app a target frame rate, and ClusterTune 
 Auto Tune is off by default. Turn on **Enable autotune settings (experimental)** in Settings to show:
 
 * the **Auto Tune** tab in app-profile dialogs and the overlay;
-* the **Performance HUD** option for the Quick Settings tile.
+* the Auto Tune target slider on the Performance HUD.
 
-Turning the setting off hides both, closes an open HUD, and stops any active tuning, restoring frequencies as usual. Saved Auto Tune assignments are kept but stay inactive until you turn the setting on again. If the tile was set to open the HUD, it opens the quick tuner meanwhile; turning the setting back on restores the HUD choice.
+The Performance HUD itself does not need this setting: turn it on with its own Quick Settings tile (Settings, Quick access, **Add Performance HUD tile**).
+
+Turning the setting off hides the Auto Tune controls and stops any active tuning, restoring frequencies as usual. Saved Auto Tune assignments are kept but stay inactive until you turn the setting on again.
 
 ## Setting a target
 

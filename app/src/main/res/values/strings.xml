@@ -112,7 +112,7 @@
     <string name="settings_execution_root_description">Compatible with all rooting methods that provide su.</string>
     <string name="settings_experimental">Experimental</string>
     <string name="settings_enable_autotune">Enable autotune settings (experimental)</string>
-    <string name="settings_enable_autotune_description">Show Auto Tune controls and the Performance HUD. Turning this off stops tuning and closes the HUD; saved assignments are kept.</string>
+    <string name="settings_enable_autotune_description">Show Auto Tune controls and the HUD target slider. Turning this off stops tuning; saved assignments are kept.</string>
     <string name="settings_app_access">App access</string>
     <string name="settings_app_access_description">ADB commands and the apps that asked to control ClusterTune, including automation apps using its plugin. Allowed ones can read and change CPU and GPU limits, governors, profiles and per-app assignments.</string>
     <string name="settings_app_access_empty">No app has asked yet. An app is asked about the first time it uses ClusterTune\'s API or adds its plugin action.</string>
