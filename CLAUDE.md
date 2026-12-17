@@ -106,7 +106,7 @@ Two GitHub releases, both built and signed by Actions (secrets: `ANDROID_KEYSTOR
 
 Needs Android SDK 34; Gradle provisions JDK 21 itself.
 
-    ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+    ./gradlew :app:testDebugUnitTest :fusionhud:testDebugUnitTest :app:lintDebug :fusionhud:lintDebug :app:assembleDebug
 
 APK output: `app/build/outputs/apk/debug/`. Add unit tests for new detection and
 parsing code, using output captured from the device.

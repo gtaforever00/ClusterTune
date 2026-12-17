@@ -100,6 +100,7 @@ import com.aure.clustertune.ui.settings.DeviceExecutionMethodCard
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    hudSettingsStorage: com.aure.clustertune.data.HudSettingsStorage,
     onBack: () -> Unit,
     onColorSourceChange: (AppColorSource) -> Unit,
     onAccentColorChange: (Int) -> Unit,
@@ -219,6 +220,10 @@ fun SettingsScreen(
                 checked = settings.autoTuneEnabled,
                 onCheckedChange = onAutoTuneEnabledChange,
             )
+        }
+
+        SectionCard(title = stringResource(R.string.settings_performance_hud), symbol = "speed", density = density) {
+            HudSettingsContent(hudSettingsStorage)
         }
 
         SectionCard(title = stringResource(R.string.settings_updates), symbol = "update", density = density) {

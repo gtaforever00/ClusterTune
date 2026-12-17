@@ -22,9 +22,12 @@ data class EdgeHandleWindowConfig(
     val verticalPositionPercent: Int,
 )
 
+/** Where the HUD window sits; null means the default margin from the top-start corner. */
 data class PerformanceHudWindowConfig(
     val horizontalMarginDp: Int = PERFORMANCE_HUD_MARGIN_DP,
     val verticalMarginDp: Int = PERFORMANCE_HUD_MARGIN_DP,
+    val xPx: Int? = null,
+    val yPx: Int? = null,
 )
 
 class OverlayWindowController(
@@ -41,6 +44,8 @@ class OverlayWindowController(
     private var edgeHandleConfig: EdgeHandleWindowConfig? = null
     private var performanceHudView: View? = null
     private var performanceHudConfig: PerformanceHudWindowConfig? = null
+    private var performanceHudX = 0
+    private var performanceHudY = 0
 
     val hasActiveOverlay: Boolean
         get() = modalView != null || edgeHandleView != null || performanceHudView != null
@@ -116,8 +121,10 @@ class OverlayWindowController(
         config: PerformanceHudWindowConfig = PerformanceHudWindowConfig(),
     ) {
         removePerformanceHud()
+        performanceHudX = config.xPx ?: dp(config.horizontalMarginDp)
+        performanceHudY = config.yPx ?: dp(config.verticalMarginDp)
         try {
-            windowManager.addView(view, performanceHudLayoutParams(config))
+            windowManager.addView(view, performanceHudLayoutParams())
             performanceHudView = view
             performanceHudConfig = config
         } catch (throwable: Throwable) {
@@ -134,18 +141,26 @@ class OverlayWindowController(
         performanceHudConfig = null
     }
 
-    fun refreshPerformanceHudLayout() {
-        val view = performanceHudView ?: return
-        val config = performanceHudConfig ?: return
-        runCatching {
-            windowManager.updateViewLayout(view, performanceHudLayoutParams(config))
-        }
+    /** Moves the HUD window by a drag and returns its new top-start position in pixels. */
+    fun movePerformanceHudBy(dxPx: Float, dyPx: Float): Pair<Int, Int> {
+        performanceHudX += dxPx.roundToInt()
+        performanceHudY += dyPx.roundToInt()
+        refreshPerformanceHudLayout()
+        return performanceHudX to performanceHudY
     }
 
-    fun updatePerformanceHudConfig(config: PerformanceHudWindowConfig) {
-        if (performanceHudView == null) return
-        performanceHudConfig = config
-        refreshPerformanceHudLayout()
+    /** The HUD window's current top-start position, after it was kept on screen. */
+    fun performanceHudPosition(): Pair<Int, Int> = performanceHudX to performanceHudY
+
+    /** Keeps the HUD fully on screen, for example after a rotation, and applies the position. */
+    fun refreshPerformanceHudLayout() {
+        val view = performanceHudView ?: return
+        val bounds = windowManager.currentWindowMetrics.bounds
+        performanceHudX = clampHudPosition(performanceHudX, view.width, bounds.width())
+        performanceHudY = clampHudPosition(performanceHudY, view.height, bounds.height())
+        runCatching {
+            windowManager.updateViewLayout(view, performanceHudLayoutParams())
+        }
     }
 
     fun refreshLayouts() {
@@ -239,9 +254,7 @@ class OverlayWindowController(
         }
     }
 
-    private fun performanceHudLayoutParams(
-        config: PerformanceHudWindowConfig,
-    ): WindowManager.LayoutParams {
+    private fun performanceHudLayoutParams(): WindowManager.LayoutParams {
         return WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -250,8 +263,8 @@ class OverlayWindowController(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.START or Gravity.TOP
-            x = dp(config.horizontalMarginDp)
-            y = dp(config.verticalMarginDp)
+            x = performanceHudX
+            y = performanceHudY
             title = "ClusterTune performance HUD"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -384,3 +397,7 @@ internal fun calculateEdgeHandleTopOffset(
             verticalPositionPercent.coerceIn(0, 100) / 100f
         ).roundToInt()
 }
+
+/** Keeps a window of [sizePx] inside [0, displayPx]; a window larger than the display sits at 0. */
+internal fun clampHudPosition(positionPx: Int, sizePx: Int, displayPx: Int): Int =
+    positionPx.coerceIn(0, (displayPx - sizePx).coerceAtLeast(0))

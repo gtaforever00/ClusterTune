@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
                     if (showSettings) {
                         SettingsScreen(
                             settings = settings,
+                            hudSettingsStorage = container.hudSettingsStorage,
                             onAutoTuneEnabledChange = viewModel::setAutoTuneEnabled,
                             appAccess = viewModel.appAccess.collectAsStateWithLifecycle().value,
                             onAppAccessChange = viewModel::setAppAccess,

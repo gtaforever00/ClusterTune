@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ExperimentalHudSettingTest {
-    @Test fun disablingExperimentalFeaturesClosesHudAndRejectsDirectLaunch() = runBlocking {
+    @Test fun hudDoesNotDependOnExperimentalSetting() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         assumeTrue(Settings.canDrawOverlays(context))
@@ -40,17 +40,11 @@ class ExperimentalHudSettingTest {
             assertTrue(message, condition())
         }
         try {
-            storage.persistAutoTuneEnabled(true)
-            scenario.onActivity { OverlayHostService.togglePerformanceHud(it) }
-            await("enabled setting allows the HUD", ::hudVisible)
             storage.persistAutoTuneEnabled(false)
-            await("disabling must remove the HUD window") { !hudVisible() }
             scenario.onActivity { OverlayHostService.togglePerformanceHud(it) }
-            val deadline = android.os.SystemClock.uptimeMillis() + 1_000
-            while (android.os.SystemClock.uptimeMillis() < deadline) {
-                assertTrue("disabled direct launch must not attach a HUD", !hudVisible())
-                Thread.sleep(50)
-            }
+            await("the HUD shows with Experimental off", ::hudVisible)
+            scenario.onActivity { OverlayHostService.togglePerformanceHud(it) }
+            await("a second toggle removes the HUD") { !hudVisible() }
         } finally {
             context.stopService(Intent(context, OverlayHostService::class.java))
             storage.persistAutoTuneEnabled(previous)
