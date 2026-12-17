@@ -77,7 +77,7 @@ To edit a profile, tap its sliders icon:
 
 Not sure what to pick? If your device has the bundled profiles, start with **Medium Underclock**, play for a while, and adjust from there. **Stock** always undoes everything.
 
-On the Retroid Pocket 4 Pro, every profile except **Stock** also lets the clocks rise sooner under load in Standard mode, up to the profile's limits. **Tuned** does this at full speed, with no underclock. [How it works and test results](docs/rp4pro-standard-mode-tuning.md).
+On the Retroid Pocket 4 Pro, every profile except **Stock** also lets the clocks rise sooner under load in Standard mode, up to the profile's limits. **Tuned** does this at full speed, with no underclock. [How it works and test results](docs/rp4pro-tuned-profile.md).
 
 ## Automatic switching
 
