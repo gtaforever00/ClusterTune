@@ -10,12 +10,13 @@
  *
  * Modified for ClusterTune on 2026-12-17: trimmed to the readouts ClusterTune shows.
  * Removed the chip lists, the HDR state and the other readouts the fork does not show.
+ * Modified for ClusterTune on 2026-12-17: added the docked Strip size and FusionEdge.
  */
 
 package com.aure.clustertune.fusionhud
 
 /**
- * Size modes. One shared look, six amounts of detail. [token] is the lower-case value stored in
+ * Size modes. One shared look, seven amounts of detail. [token] is the lower-case value stored in
  * settings; [label] is the user-facing name.
  */
 enum class FusionSize(val token: String, val label: String) {
@@ -24,13 +25,20 @@ enum class FusionSize(val token: String, val label: String) {
     PILL("pill", "Pill"),
     MINIMAL("minimal", "Minimal"),
     MEGA("mega", "Mega"),
-    BAR("bar", "Bar");
+    BAR("bar", "Bar"),
+    STRIP("strip", "Strip");
 
-    /** Next size in the tap-cycle: Full, Tiles, Pill, Minimal, Mega, Bar, then Full again. */
+    /** Next size in the tap-cycle: Full, Tiles, Pill, Minimal, Mega, Bar, Strip, then Full again. */
     fun next(): FusionSize {
         val all = values()
         return all[(ordinal + 1) % all.size]
     }
+
+    /**
+     * True for a size that is docked to a screen edge across the full width (Strip). A docked HUD
+     * is not dragged and has no saved position; the window code places it by [FusionEdge].
+     */
+    val isDocked: Boolean get() = this == STRIP
 
     /** The readouts this size draws. Settings use it to show only the switches that matter. */
     fun supports(readout: FusionReadout): Boolean = readout in readouts
@@ -54,7 +62,7 @@ enum class FusionSize(val token: String, val label: String) {
                 FusionReadout.SWAP, FusionReadout.BATTERY, FusionReadout.BATTERY_TEMP, FusionReadout.POWER,
                 FusionReadout.GPU_NAME, FusionReadout.CLOCK, FusionReadout.MODES,
             )
-            BAR -> setOf(
+            BAR, STRIP -> setOf(
                 FusionReadout.FPS, FusionReadout.GRAPH, FusionReadout.GPU, FusionReadout.GPU_TEMP,
                 FusionReadout.CPU, FusionReadout.CPU_TEMP, FusionReadout.RAM, FusionReadout.BATTERY,
                 FusionReadout.BATTERY_TEMP, FusionReadout.POWER, FusionReadout.CLOCK,
@@ -66,6 +74,9 @@ enum class FusionSize(val token: String, val label: String) {
             values().firstOrNull { it.token.equals(token, ignoreCase = true) } ?: PILL
     }
 }
+
+/** The screen edge a docked size (Strip) sits on. */
+enum class FusionEdge { TOP, BOTTOM }
 
 /** A readout the user can switch off. The lows and frame time always show with FPS. */
 enum class FusionReadout {

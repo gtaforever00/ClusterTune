@@ -84,12 +84,12 @@ class FusionHudDataTest {
     }
 
     @Test
-    fun sizeCycleVisitsAllSixAndReturns() {
+    fun sizeCycleVisitsAllSevenAndReturns() {
         var s = FusionSize.FULL
         val seen = mutableListOf(s)
-        repeat(6) { s = s.next(); seen += s }
+        repeat(7) { s = s.next(); seen += s }
         assertEquals(
-            listOf("full", "tiles", "pill", "minimal", "mega", "bar", "full"),
+            listOf("full", "tiles", "pill", "minimal", "mega", "bar", "strip", "full"),
             seen.map { it.token },
         )
     }
@@ -109,5 +109,21 @@ class FusionHudDataTest {
         }
         assertEquals(listOf(FusionSize.MEGA), FusionSize.values().filter { it.supports(FusionReadout.CLUSTERS) })
         assertTrue(!FusionSize.MINIMAL.supports(FusionReadout.GPU))
+    }
+
+    @Test
+    fun stripIsTheOnlyDockedSizeAndDrawsBarsReadouts() {
+        assertEquals(listOf(FusionSize.STRIP), FusionSize.values().filter { it.isDocked })
+        assertEquals("strip", FusionSize.STRIP.token)
+        assertEquals(FusionSize.STRIP, FusionSize.from("strip"))
+        FusionReadout.values().forEach {
+            assertEquals(it.name, FusionSize.BAR.supports(it), FusionSize.STRIP.supports(it))
+        }
+        assertTrue(!FusionSize.STRIP.supports(FusionReadout.GPU_NAME))
+    }
+
+    @Test
+    fun stripEdgeDefaultsToTop() {
+        assertEquals(FusionEdge.TOP, FusionHudConfig().stripEdge)
     }
 }

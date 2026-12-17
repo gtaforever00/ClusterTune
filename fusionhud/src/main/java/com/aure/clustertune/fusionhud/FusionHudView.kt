@@ -20,7 +20,8 @@
  *    GPU spoof name, frame generation, NeuralScale, game core mask, VRAM, network, resolution,
  *    session time and the 0.01% low;
  *  - Mega shows one row per CPU cluster instead of one per core;
- *  - temperatures are degrees C only, with fixed amber and red points.
+ *  - temperatures are degrees C only, with fixed amber and red points;
+ *  - added the docked Strip size (2026-12-17, in progress).
  */
 
 package com.aure.clustertune.fusionhud
@@ -303,6 +304,7 @@ class FusionHudView(context: Context) : View(context) {
             FusionSize.MINIMAL -> buildMinimal(s)
             FusionSize.MEGA -> buildMega(s)
             FusionSize.BAR -> buildBar(s)
+            FusionSize.STRIP -> buildBar(s) // placeholder until buildStrip (strip plan step 2)
         }
     }
 

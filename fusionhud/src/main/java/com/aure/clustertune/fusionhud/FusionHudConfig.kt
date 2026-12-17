@@ -22,6 +22,8 @@ data class FusionHudConfig(
     val colorIntensity: Float = 1f,
     val fpsDecimal: Boolean = true,
     val locked: Boolean = false,
+    /** The edge a docked size (Strip) sits on. Other sizes ignore it. */
+    val stripEdge: FusionEdge = FusionEdge.TOP,
     val showFps: Boolean = true,
     val showGraph: Boolean = false,
     val showGpu: Boolean = true,
