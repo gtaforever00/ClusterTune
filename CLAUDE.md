@@ -76,6 +76,12 @@ unverified: `docs/rp4pro-test-results.md`.
   project's releases to fork users.
 - Keep changes small and separate so upstream updates merge easily. Keep the MIT
   `LICENSE` and `THIRD_PARTY_NOTICES`.
+- Licences: ClusterTune's own source stays MIT. Code taken from FusionHUD (GPL-3.0 plus a
+  §7(b) attribution term) lives only in the `:fusionhud` module, keeps its original file
+  headers, and is marked where modified. The fork's APK as a whole is GPL-3.0. Never put
+  FusionHUD code in `:app`, never put an MIT header on it, and never remove the credit from
+  the README or the in-app Credits screen (`licenses/FusionHUD-ATTRIBUTION.md`). Commit no
+  FusionHUD code before the licence files and Credits screen are in.
 
 ## Releases
 

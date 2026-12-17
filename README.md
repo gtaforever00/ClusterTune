@@ -126,7 +126,14 @@ Curious about what happens behind the scenes? [How ClusterTune works](https://gi
 
 ## License and credits
 
-ClusterTune is free and open source under the [MIT License](LICENSE). Version 1.4.0 and earlier were released under GPLv2 and keep that license. Third-party components and earlier contributions are credited in the [third-party notices](THIRD_PARTY_NOTICES).
+ClusterTune's own source code is free and open source under the [MIT License](LICENSE). Version 1.4.0 and earlier were released under GPLv2 and keep that license.
+
+**This fork's APK is licensed under GPL-3.0.** It includes the Performance HUD from FusionHUD, which is GPL-3.0, so the APK as a whole is distributed under [GPL-3.0](licenses/GPL-3.0.txt). Source files outside the `fusionhud` module stay MIT. The source for every release is in this repository.
+
+FusionHUD © The412Banner — https://github.com/The412Banner/FusionHUD
+Licensed under GPL-3.0 with an additional §7(b) attribution requirement. See [the attribution terms](licenses/FusionHUD-ATTRIBUTION.md).
+
+Third-party components and earlier contributions are credited in the [third-party notices](THIRD_PARTY_NOTICES).
 
 Thanks to [Mau0x80](https://github.com/Mau0x80) for contributing and testing the QCS8550 Small Underclock frequency values.
 
