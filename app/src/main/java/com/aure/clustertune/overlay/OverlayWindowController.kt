@@ -6,6 +6,7 @@ import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -302,6 +303,13 @@ class OverlayWindowController(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
+            if (performanceHudFitsSystemBars(dock)) {
+                // FLAG_LAYOUT_IN_SCREEN makes Android drop the status bar from the insets a window fits,
+                // so the top Strip lay under a shown status bar. Fit both bars explicitly; hidden bars are
+                // ignored (fitInsetsIgnoringVisibility stays false), so in a fullscreen game the Strip
+                // still sits flush with the screen edge.
+                fitInsetsTypes = WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+            }
         }
     }
 
@@ -418,6 +426,12 @@ internal fun performanceHudGravity(dock: FusionEdge?): Int = when (dock) {
     FusionEdge.TOP -> Gravity.START or Gravity.TOP
     FusionEdge.BOTTOM -> Gravity.START or Gravity.BOTTOM
 }
+
+/**
+ * Whether the HUD window keeps clear of the status and navigation bars while they are shown: only the
+ * docked Strip does. A floating size may be dragged anywhere, over the bars too.
+ */
+internal fun performanceHudFitsSystemBars(dock: FusionEdge?): Boolean = dock != null
 
 internal fun performanceHudWindowFlags(): Int {
     return WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or

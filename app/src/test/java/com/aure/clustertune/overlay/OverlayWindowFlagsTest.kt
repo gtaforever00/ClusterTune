@@ -8,6 +8,7 @@ import com.aure.clustertune.fusionhud.FusionSize
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverlayWindowFlagsTest {
@@ -49,6 +50,13 @@ class OverlayWindowFlagsTest {
         assertEquals(Gravity.START or Gravity.TOP, performanceHudGravity(FusionEdge.TOP))
         assertEquals(Gravity.START or Gravity.BOTTOM, performanceHudGravity(FusionEdge.BOTTOM))
         assertNull(PerformanceHudWindowConfig().dock)
+    }
+
+    @Test
+    fun onlyTheDockedStripKeepsClearOfShownSystemBars() {
+        assertTrue(performanceHudFitsSystemBars(FusionEdge.TOP))
+        assertTrue(performanceHudFitsSystemBars(FusionEdge.BOTTOM))
+        assertFalse(performanceHudFitsSystemBars(null))
     }
 
     @Test
