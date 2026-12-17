@@ -6,7 +6,7 @@ Auto Tune is experimental. You give an app a target frame rate, and ClusterTune 
 
 Auto Tune is off by default. Turn on **Enable autotune settings (experimental)** in Settings to show the **Auto Tune** tab in app-profile dialogs and the overlay.
 
-The [Performance HUD](Performance-HUD) does not need this setting. While Auto Tune is tuning a game, the HUD leaves the 1% and 0.1% lows blank and shows CPU clusters instead of single cores.
+The [ClusterTune HUD](ClusterTune-HUD) does not need this setting. While Auto Tune is tuning a game, the HUD leaves the 1% and 0.1% lows blank and shows CPU clusters instead of single cores.
 
 Turning the setting off hides the Auto Tune controls and stops any active tuning, restoring frequencies as usual. Saved Auto Tune assignments are kept but stay inactive until you turn the setting on again.
 

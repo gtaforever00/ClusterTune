@@ -2,7 +2,7 @@
 
 **Using the app**
 - [Auto Tune](Auto-Tune)
-- [Performance HUD](Performance-HUD)
+- [ClusterTune HUD](ClusterTune-HUD)
 - [How it works](How-It-Works)
 
 **External API**

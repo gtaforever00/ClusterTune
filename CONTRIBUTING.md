@@ -14,7 +14,7 @@ The debug APK is written to `app/build/outputs/apk/debug/`.
 | Module | Contents |
 | --- | --- |
 | `app` | ClusterTune |
-| `fusionhud` | The Performance HUD's view, based on FusionHUD. GPL-3.0, unlike the rest of the source |
+| `fusionhud` | The ClusterTune HUD's view, based on FusionHUD. GPL-3.0, unlike the rest of the source |
 | `api-contract` | The external API's dependency-free Java contract |
 | `test-apps` | [Letter apps and an API test client](test-apps/README.md) for repeatable app-switching, dual-screen, and API tests; not part of ClusterTune |
 

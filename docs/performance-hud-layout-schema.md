@@ -6,7 +6,7 @@ This document is a design proposal. The format, parser, renderer, persistence,
 and editor described here are **not implemented** yet.
 
 It was written for the original Jetpack Compose HUD. This fork replaced that HUD with the
-`:fusionhud` view ([user guide](wiki/Performance-HUD.md)), so mentions of "the existing HUD"
+`:fusionhud` view ([user guide](wiki/ClusterTune-HUD.md)), so mentions of "the existing HUD"
 below describe code that is no longer here.
 
 The goal is to preserve a simple implementation path while defining enough of

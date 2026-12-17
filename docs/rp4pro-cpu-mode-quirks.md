@@ -148,7 +148,7 @@ Tested on 2026-12-16 as root in Standard mode, with a kernel trace of the `cpu_f
 
 | Action | Maximums stuck? |
 |---|---|
-| ClusterTune Performance HUD opened over a game | Yes, within 2 s, all three clusters. They stayed stuck after it closed |
+| ClusterTune HUD opened over a game | Yes, within 2 s, all three clusters. They stayed stuck after it closed |
 | Screen off, then on | Yes, policy7 at 1370000, 2 of 2 times. Screen off drops the floor (quirk 12) |
 | A script that read every thermal zone | Yes |
 | 31 mode switches, 42 profile applies, about 100 mixed switches | No |

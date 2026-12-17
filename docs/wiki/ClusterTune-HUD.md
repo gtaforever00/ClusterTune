@@ -1,4 +1,4 @@
-# Performance HUD
+# ClusterTune HUD
 
 A small panel that shows frame rate, CPU and GPU load, memory and battery over your game. It only reads values: it never changes clocks or device modes.
 
@@ -8,8 +8,8 @@ The HUD is based on [FusionHUD](https://github.com/The412Banner/FusionHUD) by Th
 
 ## Turning it on
 
-1. In **Settings → Quick access**, tap **Add Performance HUD tile**.
-2. Tap the **Performance HUD** tile in Quick Settings to show or hide the HUD. The tile is lit while the HUD is on.
+1. In **Settings → Quick access**, tap **Add ClusterTune HUD tile**.
+2. Tap the **ClusterTune HUD** tile in Quick Settings to show or hide the HUD. The tile is lit while the HUD is on.
 
 ClusterTune needs **Overlay access** to draw over games, and the tile opens that setting if it is missing. The HUD doesn't need Auto Tune or the **Experimental** setting.
 
@@ -36,7 +36,7 @@ The size, position and lock are saved. Touches on the HUD don't reach the game, 
 | **Mega** | Everything in Full, plus every CPU core, swap, and the device's performance mode |
 | **Bar** | One line: FPS, GPU, CPU, memory, battery |
 
-Every size can also show the time. **Settings → Performance HUD** has the size, scale, background opacity and outline, plus a switch for each readout the chosen size can show. The frame rate graph and battery temperature start switched off.
+Every size can also show the time. **Settings → ClusterTune HUD** has the size, scale, background opacity and outline, plus a switch for each readout the chosen size can show. The frame rate graph and battery temperature start switched off.
 
 ## What the numbers mean
 
