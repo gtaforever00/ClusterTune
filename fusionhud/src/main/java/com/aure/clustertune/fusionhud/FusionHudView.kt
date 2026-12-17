@@ -126,8 +126,10 @@ class FusionHudView(context: Context) : View(context) {
     private var contentH = 0f
 
     // ---- Listeners --------------------------------------------------------
-    /** Called when a drag ends, with the view's new position. */
-    var onMoved: ((Float, Float) -> Unit)? = null
+    /** Called while an unlocked drag moves, with the pixels moved since the last call. Move the window here. */
+    var onDragBy: ((Float, Float) -> Unit)? = null
+    /** Called when a drag ends, so the caller can save the position. */
+    var onMoved: (() -> Unit)? = null
     /** Called when a tap changes the size, so the caller can save it and pass it back in [setConfig]. */
     var onSizeCycled: ((FusionSize) -> Unit)? = null
     /** Called when a long press locks or unlocks the position. */
@@ -135,7 +137,8 @@ class FusionHudView(context: Context) : View(context) {
 
     private val lockController = HudLockController(context, this, object : HudLockController.Callbacks {
         override fun onTap() { cycleSize() }
-        override fun onMoved(x: Float, y: Float) { this@FusionHudView.onMoved?.invoke(x, y) }
+        override fun onDragBy(dx: Float, dy: Float) { this@FusionHudView.onDragBy?.invoke(dx, dy) }
+        override fun onMoved() { this@FusionHudView.onMoved?.invoke() }
         override fun onLockChanged(locked: Boolean) { this@FusionHudView.onLockChanged?.invoke(locked) }
     })
 
@@ -1218,10 +1221,9 @@ class FusionHudView(context: Context) : View(context) {
 
     // ---- Measure / draw ---------------------------------------------------
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(
-            resolveSize(contentW.roundToInt(), widthMeasureSpec),
-            resolveSize(contentH.roundToInt(), heightMeasureSpec),
-        )
+        // Always ask for the full content size. resolveSize() would clip a wide HUD to the 320 dp
+        // preferred width Android first offers a WRAP_CONTENT window (ClusterTune change, 2026-12-17).
+        setMeasuredDimension(contentW.roundToInt(), contentH.roundToInt())
     }
 
     override fun onDraw(canvas: Canvas) {

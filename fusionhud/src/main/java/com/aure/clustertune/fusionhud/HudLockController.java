@@ -11,7 +11,8 @@
  * Kept source-compatible with the upstream Bannerlator HUD so fixes sync by copy;
  * only this header is added on top of the original file.
  *
- * Modified for ClusterTune on 2026-12-17: package changed to com.aure.clustertune.fusionhud.
+ * Modified for ClusterTune on 2026-12-17: package changed to com.aure.clustertune.fusionhud;
+ * dragging reports pixel deltas (onDragBy) so the host can move its window.
  */
 
 package com.aure.clustertune.fusionhud;
@@ -57,8 +58,10 @@ public class HudLockController {
     public interface Callbacks {
         /** Unlocked single tap: orientation-toggle (classic/gamehub/gamenative) or size-cycle (fusion). */
         void onTap();
-        /** Drag released (unlocked): persist the new (x, y). */
-        void onMoved(float x, float y);
+        /** Unlocked drag: the finger moved by (dx, dy) pixels since the last call. The host moves its window. */
+        void onDragBy(float dx, float dy);
+        /** Drag released (unlocked): persist the position. */
+        void onMoved();
         /** Lock toggled by long-press: persist {@code hudLocked} + sync the menu chip. */
         void onLockChanged(boolean locked);
     }
@@ -77,7 +80,7 @@ public class HudLockController {
     private boolean locked = false;
 
     // Drag state
-    private float downRawX, downRawY, startX, startY;
+    private float lastRawX, lastRawY;
     private boolean dragging = false;
 
     // Fade state
@@ -109,7 +112,7 @@ public class HudLockController {
         detector.onTouchEvent(event);
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (dragging && !locked) cb.onMoved(view.getX(), view.getY());
+            if (dragging && !locked) cb.onMoved();
             dragging = false;
         }
         return true;
@@ -118,10 +121,8 @@ public class HudLockController {
     private final class Listener extends GestureDetector.SimpleOnGestureListener {
         @Override
         public boolean onDown(MotionEvent e) {
-            downRawX = e.getRawX();
-            downRawY = e.getRawY();
-            startX = view.getX();
-            startY = view.getY();
+            lastRawX = e.getRawX();
+            lastRawY = e.getRawY();
             dragging = false;
             return true;
         }
@@ -151,8 +152,12 @@ public class HudLockController {
                 dragging = true;   // mark so the blocked drag doesn't fall through to a tap
                 return true;
             }
-            view.setX(startX + (e2.getRawX() - downRawX));
-            view.setY(startY + (e2.getRawY() - downRawY));
+            // A window cannot be moved with view.setX/setY, so report the movement instead.
+            float dx = e2.getRawX() - lastRawX;
+            float dy = e2.getRawY() - lastRawY;
+            lastRawX = e2.getRawX();
+            lastRawY = e2.getRawY();
+            cb.onDragBy(dx, dy);
             dragging = true;
             return true;
         }
