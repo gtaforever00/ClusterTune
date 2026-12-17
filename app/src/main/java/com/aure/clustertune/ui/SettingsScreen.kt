@@ -142,6 +142,7 @@ fun SettingsScreen(
     onRemoveAppAccess: (AppAccessItem) -> Unit,
 ) {
     var showResetConfirmation by remember { mutableStateOf(false) }
+    var showCredits by remember { mutableStateOf(false) }
 
     var updateIntervalText by remember(settings.updateCheckIntervalDays) {
         mutableStateOf(settings.updateCheckIntervalDays.toString())
@@ -161,6 +162,11 @@ fun SettingsScreen(
         configuration.screenWidthDp.dp,
         configuration.screenHeightDp.dp,
     )
+
+    if (showCredits) {
+        CreditsScreen(onBack = { showCredits = false })
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -513,6 +519,17 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.credits_title), symbol = "info", density = density) {
+            Text(
+                text = stringResource(R.string.credits_settings_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { showCredits = true }) {
+                Text(stringResource(R.string.credits_open))
             }
         }
         }

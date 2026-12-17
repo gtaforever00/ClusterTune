@@ -159,4 +159,11 @@
     <string name="plugin_arg_package">Package name</string>
     <string name="plugin_arg_settings">Settings (MHz unless a unit is given)</string>
     <string name="plugin_arg_assignment">Package, then a profile or settings</string>
+    <string name="credits_title">Credits and licences</string>
+    <string name="credits_settings_description">Credits for FusionHUD and the open source licences that apply to this app.</string>
+    <string name="credits_open">View credits</string>
+    <string name="credits_fusionhud_project">FusionHUD project</string>
+    <string name="credits_fusionhud_author">The412Banner</string>
+    <string name="credits_license_summary">The Performance HUD is based on FusionHUD. This fork\'s app is distributed under GPL-3.0. ClusterTune\'s own source code outside the FusionHUD module stays under the MIT License.</string>
+    <string name="credits_document_missing">This text is not bundled in this build.</string>
 </resources>
