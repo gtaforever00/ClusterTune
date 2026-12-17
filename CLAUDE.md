@@ -40,6 +40,7 @@ Kotlin/Compose app plus a privileged host process. Main code is under
 - ClusterTune HUD (this fork): the view is the `:fusionhud` module. `overlay/OverlayHostService.kt`
   shows and feeds it, `overlay/FusionHudDataMapper.kt` maps host telemetry to it,
   `data/HudSettingsStorage.kt` keeps its settings. User guide: `docs/wiki/ClusterTune-HUD.md`.
+  Port source, test results, open items and device-testing tips: `docs/clustertune-hud-port.md`.
 
 ## Device facts
 
