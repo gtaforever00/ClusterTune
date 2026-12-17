@@ -705,6 +705,8 @@ class ClusterTuneHostClient(
         require(frameCount in 0..100_000) { "invalid frame count" }
         val fps = readOptionalInt(parcel, "frame rate")?.also { require(it in 0..1_000_000) }
         val p95 = readOptionalLong(parcel, "p95 frame time")?.also { require(it >= 0L) }
+        val fps1Low = readOptionalInt(parcel, "1% low frame rate")?.also { require(it in 0..1_000_000) }
+        val fps01Low = readOptionalInt(parcel, "0.1% low frame rate")?.also { require(it in 0..1_000_000) }
         val slow = readOptionalInt(parcel, "slow-frame ratio")?.also { require(it in 0..1000) }
         val stale = readBoolean(parcel, "frame staleness")
         val cpuLoads = readOptionalIntList(parcel, 64, "CPU load").onEach { value ->
@@ -741,6 +743,8 @@ class ClusterTuneHostClient(
             gpuClockHz = gpuClock,
             thermal = thermal,
             unsupportedMetrics = unsupported,
+            fps1PercentLowMilli = fps1Low,
+            fps01PercentLowMilli = fps01Low,
         )
     }
 

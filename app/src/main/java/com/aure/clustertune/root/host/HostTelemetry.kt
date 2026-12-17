@@ -370,7 +370,56 @@ data class HostRawTelemetry(
     val gpuClockHz: Long?,
     val thermal: List<HostThermalReading>,
     val unsupportedMetrics: List<String>,
+    /** Average frame rate of the slowest 1% and 0.1% of frames in the last minute, in milli-FPS. */
+    val fps1PercentLowMilli: Int? = null,
+    val fps01PercentLowMilli: Int? = null,
 )
+
+/**
+ * Frame intervals over a rolling window, for the 1% and 0.1% lows. Each lows value is the
+ * average frame rate of the slowest 1% (or 0.1%) of intervals. It stays null until the window
+ * holds enough intervals for the slowest slice to be at least one frame (100 and 1000).
+ */
+class HostFrameLowsTracker(
+    private val windowNanos: Long = 60_000_000_000L,
+    private val maximumIntervals: Int = 4_000,
+) {
+    private data class Interval(val endNanos: Long, val nanos: Long)
+
+    private val intervals = ArrayDeque<Interval>()
+    private var lastFrameNanos: Long? = null
+
+    /** Adds presented-frame timestamps newer than any seen so far, in ascending order. */
+    fun addFrames(presentedNanos: List<Long>) {
+        for (frame in presentedNanos) {
+            val previous = lastFrameNanos
+            if (previous != null && frame <= previous) continue
+            if (previous != null) intervals.addLast(Interval(frame, frame - previous))
+            lastFrameNanos = frame
+        }
+        val newest = lastFrameNanos ?: return
+        while (intervals.isNotEmpty() && (intervals.size > maximumIntervals || intervals.first().endNanos < newest - windowNanos)) {
+            intervals.removeFirst()
+        }
+    }
+
+    /** Forget everything, for example when the presenting layer changes. */
+    fun reset() {
+        intervals.clear()
+        lastFrameNanos = null
+    }
+
+    fun fps1PercentLowMilli(): Int? = lowMilli(100)
+    fun fps01PercentLowMilli(): Int? = lowMilli(1000)
+
+    private fun lowMilli(sliceDivisor: Int): Int? {
+        if (intervals.size < sliceDivisor) return null
+        val slowest = intervals.map { it.nanos }.sortedDescending().take(intervals.size / sliceDivisor)
+        val mean = slowest.average()
+        if (mean <= 0.0) return null
+        return (1_000_000_000_000.0 / mean).roundToInt().coerceIn(0, 1_000_000)
+    }
+}
 
 interface HostTelemetrySource {
     fun capabilities(): HostAutoCapabilities
@@ -406,6 +455,7 @@ class SystemHostTelemetrySource(
     private var previousTimeStatsSampleNanos: Long? = null
     private var staleFrameSamples = 0
     private var samplesSinceLayerCheck = 0
+    private val frameLows = HostFrameLowsTracker()
 
     private companion object {
         const val LAYER_ACTIVE_WINDOW_NANOS = 1_000_000_000L
@@ -446,6 +496,7 @@ class SystemHostTelemetrySource(
         lastPresentedNanos = frameSessionStartedNanos
         staleFrameSamples = 0
         samplesSinceLayerCheck = 0
+        frameLows.reset()
         previousCpu = HostTelemetryParsers.procStat(fs.read("/proc/stat").orEmpty())
     }
 
@@ -458,6 +509,7 @@ class SystemHostTelemetrySource(
         lastPresentedNanos = 0L
         previousTimeStats = emptyMap()
         previousTimeStatsSampleNanos = null
+        frameLows.reset()
     }
 
     override fun sample(): HostRawTelemetry {
@@ -502,6 +554,8 @@ class SystemHostTelemetrySource(
             gpuClockHz = gpuClock,
             thermal = thermals,
             unsupportedMetrics = unsupported,
+            fps1PercentLowMilli = frame.fps1LowMilli,
+            fps01PercentLowMilli = frame.fps01LowMilli,
         )
     }
 
@@ -515,6 +569,8 @@ class SystemHostTelemetrySource(
         val slowRatioPermille: Int?,
         val stale: Boolean,
         val reason: String? = null,
+        val fps1LowMilli: Int? = null,
+        val fps01LowMilli: Int? = null,
     )
 
     private fun sampleFrames(): FrameReading {
@@ -525,6 +581,7 @@ class SystemHostTelemetrySource(
             frameLayer = chooseLatencyLayer(layers, newerThanNanos = lastPresentedNanos)
             if (frameLayer != null) {
                 staleFrameSamples = 0
+                frameLows.reset()
             } else if (switchToTimeStats(targetPackage, layers)) {
                 // The activation dump is the new counter baseline. Avoid a second large dump in the
                 // same binder call; the next sample will report deltas from this transition point.
@@ -536,6 +593,7 @@ class SystemHostTelemetrySource(
             val better = chooseLatencyLayer(listLayers(targetPackage))
             if (better != null && better != frameLayer) {
                 frameLayer = better
+                frameLows.reset()
                 lastPresentedNanos = frameSessionStartedNanos
                 staleFrameSamples = 0
             }
@@ -551,6 +609,7 @@ class SystemHostTelemetrySource(
         val sessionFrames = window.presentedNanos.filter { it >= frameSessionStartedNanos }
         val recent = HostTelemetryParsers.rollingPresentedNanos(sessionFrames)
         val newFrames = recent.count { it > lastPresentedNanos }
+        frameLows.addFrames(recent.filter { it > lastPresentedNanos })
         val latest = recent.lastOrNull()
         if (latest != null && latest > lastPresentedNanos) lastPresentedNanos = latest
         val fpsMilli = if (recent.size >= 2) {
@@ -568,7 +627,11 @@ class SystemHostTelemetrySource(
         }
         val stale = newFrames == 0
         staleFrameSamples = if (stale) staleFrameSamples + 1 else 0
-        return FrameReading("surfaceflinger-latency", 1000, layer, newFrames, fpsMilli, p95, slowRatio, stale)
+        return FrameReading(
+            "surfaceflinger-latency", 1000, layer, newFrames, fpsMilli, p95, slowRatio, stale,
+            fps1LowMilli = frameLows.fps1PercentLowMilli(),
+            fps01LowMilli = frameLows.fps01PercentLowMilli(),
+        )
     }
 
     private fun sampleTimeStats(targetPackage: String): FrameReading {

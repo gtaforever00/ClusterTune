@@ -639,6 +639,8 @@ class HostAutoSessionController(
             },
             unsupportedMetrics = raw.unsupportedMetrics.map { it.take(HostProtocol.MAX_METADATA_LENGTH) }
                 .distinct().take(HostProtocol.MAX_UNSUPPORTED_METRICS),
+            fps1PercentLowMilli = raw.fps1PercentLowMilli?.coerceIn(0, 1_000_000),
+            fps01PercentLowMilli = raw.fps01PercentLowMilli?.coerceIn(0, 1_000_000),
         )
         session.latestTelemetry = telemetry
         return activeSnapshot(session, telemetry = telemetry)

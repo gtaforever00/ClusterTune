@@ -210,6 +210,69 @@ class HostTelemetrySourceTest {
     }
 
     @Test
+    fun `frame lows stay unavailable until the slowest slice holds a whole frame`() {
+        val tracker = HostFrameLowsTracker()
+        tracker.addFrames(List(60) { it * 16_666_667L })
+
+        assertEquals(null, tracker.fps1PercentLowMilli())
+        assertEquals(null, tracker.fps01PercentLowMilli())
+    }
+
+    @Test
+    fun `frame lows average the slowest one percent and tenth of a percent`() {
+        // 1100 intervals: 1089 of 16.667 ms, ten of 33.333 ms and one of 100 ms.
+        val gaps = List(1089) { 16_666_667L } + List(10) { 33_333_333L } + 100_000_000L
+        val frames = gaps.runningFold(0L) { at, gap -> at + gap }
+        val tracker = HostFrameLowsTracker()
+        // Delivered in the overlapping 2 s windows the host sees, so duplicates must be ignored.
+        frames.windowed(120, 60, partialWindows = true).forEach(tracker::addFrames)
+
+        // 1%: the slowest 11 intervals are ten at 33.333 ms and one at 100 ms: mean 39.39 ms.
+        assertEquals(25_385.0, tracker.fps1PercentLowMilli()!!.toDouble(), 5.0)
+        // 0.1%: the slowest single interval is 100 ms.
+        assertEquals(10_000, tracker.fps01PercentLowMilli())
+    }
+
+    @Test
+    fun `frame lows forget intervals older than the window and restart on reset`() {
+        val tracker = HostFrameLowsTracker(windowNanos = 10_000_000_000L)
+        tracker.addFrames(List(300) { it * 33_333_333L })
+        tracker.addFrames(List(1200) { 10_000_000_000L + it * 16_666_667L })
+        assertEquals(60_000.0, tracker.fps1PercentLowMilli()!!.toDouble(), 100.0)
+
+        tracker.reset()
+        assertEquals(null, tracker.fps1PercentLowMilli())
+    }
+
+    @Test
+    fun `latency sample reports lows once a minute of frames has been seen`() {
+        val layer = "SurfaceView[com.game/com.game.Main](BLAST)#1"
+        val clock = FakeClock(1_000L)
+        var at = 2_000_000_000L
+        val runner = RecordingRunner { arguments ->
+            when {
+                arguments.last() == "--list" -> success(layer)
+                "--latency" in arguments -> success(latency(*LongArray(60) { at - (59 - it) * 16_666_667L }))
+                else -> error("unexpected command: $arguments")
+            }
+        }
+        val source = source(runner, clock)
+        source.begin("com.game", 60).getOrThrow()
+
+        var sample = source.sample()
+        assertEquals(null, sample.fps1PercentLowMilli)
+        repeat(12) {
+            at += 1_000_000_000L
+            clock.now += 1_000_000_000L
+            sample = source.sample()
+        }
+
+        // 13 s at 60 FPS is about 780 intervals: enough for the 1% low but not the 0.1% low.
+        assertEquals(60_000.0, sample.fps1PercentLowMilli!!.toDouble(), 100.0)
+        assertEquals(null, sample.fps01PercentLowMilli)
+    }
+
+    @Test
     fun `timestats sessions always re-enable and never disable a global owner`() {
         val runner = RecordingRunner { arguments ->
             when {

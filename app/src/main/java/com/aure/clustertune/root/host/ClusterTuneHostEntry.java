@@ -1206,6 +1206,8 @@ public final class ClusterTuneHostEntry {
             reply.writeInt(value.getFrameCount());
             writeOptionalInt(reply, value.getFpsMilli());
             writeOptionalLong(reply, value.getFrameTimeP95Nanos());
+            writeOptionalInt(reply, value.getFps1PercentLowMilli());
+            writeOptionalInt(reply, value.getFps01PercentLowMilli());
             writeOptionalInt(reply, value.getSlowFrameRatioPermille());
             reply.writeInt(value.getFrameStale() ? 1 : 0);
             writeOptionalIntList(reply, value.getCpuLoadPermille(), 64);
