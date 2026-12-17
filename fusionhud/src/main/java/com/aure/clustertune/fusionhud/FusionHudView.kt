@@ -76,6 +76,7 @@ class FusionHudView(context: Context) : View(context) {
     private var showRAM = true
     private var showBattery = true
     private var showPower = true
+    private var showModes = true
     private var showBatteryTemp = false
     private var showGraph = false
     private var fpsDecimal = true
@@ -169,6 +170,7 @@ class FusionHudView(context: Context) : View(context) {
         showBattery = config.showBattery
         showBatteryTemp = config.showBatteryTemp
         showPower = config.showPower
+        showModes = config.showModes
         showGpuModel = config.showGpuName
         showClockTime = config.showClock
         lockController.setLocked(config.locked)
@@ -933,6 +935,10 @@ class FusionHudView(context: Context) : View(context) {
         if (showRAM && s.hasRam) rrows += HudRow(Span("RAM", colRam, px), usedTotal(s.ramUsedText, s.ramTotalText, px, unitPx) +
             listOf(Span("  ", colDim, px), Span("${s.ramPercent.roundToInt()}", colValue, px), Span("%", colDim, unitPx)))
         if (showSwap) s.swapUsedText?.let { rrows += HudRow(Span("SWP", colVram, px), usedTotal(it, s.swapTotalText, px, unitPx)) }
+        if (showModes) {
+            s.performanceMode?.let { rrows += HudRow(Span("PERF", colCpu, px), listOf(Span(it, colValue, px))) }
+            s.fanMode?.let { rrows += HudRow(Span("FAN", colGpu, px), listOf(Span(it, colValue, px))) }
+        }
         run {
             val v = ArrayList<Span>()
             if (showBattery) s.batteryPercent?.let { v += Span("$it%", colBat, px) }

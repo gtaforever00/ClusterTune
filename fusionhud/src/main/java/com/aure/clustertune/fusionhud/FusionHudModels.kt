@@ -52,7 +52,7 @@ enum class FusionSize(val token: String, val label: String) {
                 FusionReadout.FPS, FusionReadout.GRAPH, FusionReadout.GPU, FusionReadout.GPU_TEMP,
                 FusionReadout.CPU, FusionReadout.CPU_TEMP, FusionReadout.CLUSTERS, FusionReadout.RAM,
                 FusionReadout.SWAP, FusionReadout.BATTERY, FusionReadout.BATTERY_TEMP, FusionReadout.POWER,
-                FusionReadout.GPU_NAME, FusionReadout.CLOCK,
+                FusionReadout.GPU_NAME, FusionReadout.CLOCK, FusionReadout.MODES,
             )
             BAR -> setOf(
                 FusionReadout.FPS, FusionReadout.GRAPH, FusionReadout.GPU, FusionReadout.GPU_TEMP,
@@ -70,7 +70,7 @@ enum class FusionSize(val token: String, val label: String) {
 /** A readout the user can switch off. The lows and frame time always show with FPS. */
 enum class FusionReadout {
     FPS, GRAPH, GPU, GPU_TEMP, CPU, CPU_TEMP, CLUSTERS, RAM, SWAP,
-    BATTERY, BATTERY_TEMP, POWER, GPU_NAME, CLOCK,
+    BATTERY, BATTERY_TEMP, POWER, GPU_NAME, CLOCK, MODES,
 }
 
 /** Which sensor a temperature belongs to; each has its own amber and red point. */

@@ -40,6 +40,7 @@ class FusionHudRenderTest {
         ramUsedBytes = 6_700_000_000L, ramTotalBytes = 12_000_000_000L,
         swapUsedBytes = 300L * 1024 * 1024, swapTotalBytes = 4L * 1024 * 1024 * 1024,
         batteryPercent = 83, batteryTempC = 36, watts = 7.4f,
+        performanceMode = "High", fanMode = "Smart",
     )
 
     private fun render(size: FusionSize, data: FusionHudData, name: String, graph: Boolean = true): Pair<Int, Int> {

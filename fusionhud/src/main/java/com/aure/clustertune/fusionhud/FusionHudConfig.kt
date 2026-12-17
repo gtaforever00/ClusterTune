@@ -36,4 +36,5 @@ data class FusionHudConfig(
     val showPower: Boolean = true,
     val showGpuName: Boolean = true,
     val showClock: Boolean = true,
+    val showModes: Boolean = true,
 )

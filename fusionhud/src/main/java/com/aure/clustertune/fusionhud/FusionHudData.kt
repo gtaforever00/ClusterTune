@@ -45,6 +45,9 @@ data class FusionHudData(
     val batteryTempC: Int? = null,
     /** Battery power in watts. Null while charging or unknown; not shown at 0 or below. */
     val watts: Float? = null,
+    /** Vendor performance and fan mode names (Retroid, AYN); null hides the row. Mega shows them. */
+    val performanceMode: String? = null,
+    val fanMode: String? = null,
 ) {
     val wattsShown: Float? get() = watts?.takeIf { it > 0f }
     /** False until the caller has a memory reading; the RAM readout is then left out. */
