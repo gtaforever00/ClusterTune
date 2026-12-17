@@ -587,7 +587,28 @@ class SystemHostTelemetrySource(
 
     private fun sampleFrames(): FrameReading {
         val targetPackage = packageName ?: return FrameReading(null, 0, null, 0, null, null, null, true, "frame_session_not_started")
-        if (frameBackend == "surfaceflinger-timestats") return sampleTimeStats(targetPackage)
+        if (frameBackend == "surfaceflinger-timestats") {
+            // TimeStats is the fallback for a game that has no presenting layer yet (HUD started
+            // first). Once a layer is presenting, latency gives a steadier FPS and the lows, so
+            // look again now and then and switch back.
+            if (++samplesSinceLayerCheck >= LAYER_RECHECK_SAMPLES) {
+                samplesSinceLayerCheck = 0
+                val live = chooseLatencyLayer(
+                    listLayers(targetPackage),
+                    newerThanNanos = clock.nanoTime() - LAYER_ACTIVE_WINDOW_NANOS,
+                )
+                if (live != null) {
+                    frameLayer = live
+                    frameBackend = "surfaceflinger-latency"
+                    frameLows.reset()
+                    lastPresentedNanos = clock.nanoTime() - LAYER_ACTIVE_WINDOW_NANOS
+                    staleFrameSamples = 0
+                    previousTimeStats = emptyMap()
+                    previousTimeStatsSampleNanos = null
+                }
+            }
+            if (frameBackend == "surfaceflinger-timestats") return sampleTimeStats(targetPackage)
+        }
         if (frameLayer == null || staleFrameSamples >= 3) {
             val layers = listLayers(targetPackage)
             frameLayer = chooseLatencyLayer(layers, newerThanNanos = lastPresentedNanos)

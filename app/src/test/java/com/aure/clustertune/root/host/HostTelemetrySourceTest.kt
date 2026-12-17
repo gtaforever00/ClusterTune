@@ -125,6 +125,44 @@ class HostTelemetrySourceTest {
     }
 
     @Test
+    fun `timestats fallback returns to latency once the game layer is presenting`() {
+        val layer = "SurfaceView[com.game/com.game.Main](BLAST)#1"
+        var gameRunning = false
+        val clock = FakeClock(100_000_000_000L)
+        val runner = RecordingRunner { arguments ->
+            when {
+                arguments.last() == "--list" -> success(if (gameRunning) layer else "")
+                "--latency" in arguments -> success(
+                    latency(
+                        clock.now - 300_000_000L,
+                        clock.now - 200_000_000L,
+                        clock.now - 100_000_000L,
+                        clock.now,
+                    ),
+                )
+                arguments.last() == "-dump" -> success("")
+                arguments.last() == "-enable" -> success("")
+                else -> error("unexpected command: $arguments")
+            }
+        }
+        val source = source(runner, clock)
+
+        source.begin("com.game", 60).getOrThrow()
+        repeat(5) {
+            clock.now += 1_000_000_000L
+            assertEquals("surfaceflinger-timestats", source.sample().frameBackend)
+        }
+        gameRunning = true
+        var backend = ""
+        repeat(10) {
+            clock.now += 1_000_000_000L
+            backend = source.sample().frameBackend.orEmpty()
+        }
+
+        assertEquals("surfaceflinger-latency", backend)
+    }
+
+    @Test
     fun `latency selection probes candidates beyond four before choosing the freshest`() {
         val layers = (1..6).map { index ->
             "SurfaceView[com.game/com.game.View$index](BLAST)#$index"
