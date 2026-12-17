@@ -37,6 +37,9 @@ Kotlin/Compose app plus a privileged host process. Main code is under
   these consistent with the host's `discover()`.
 - `root/host/HostTelemetry.kt`: GPU load, used by Auto Tune.
 - `app/src/main/assets/bundled_profiles/<SoC model>.json`: bundled profiles.
+- Performance HUD (this fork): the view is the `:fusionhud` module. `overlay/OverlayHostService.kt`
+  shows and feeds it, `overlay/FusionHudDataMapper.kt` maps host telemetry to it,
+  `data/HudSettingsStorage.kt` keeps its settings. User guide: `docs/wiki/Performance-HUD.md`.
 
 ## Device facts
 

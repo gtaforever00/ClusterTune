@@ -56,6 +56,7 @@ ClusterTune does nothing on a timer while a fixed profile is applied: there is n
 
 * **Firmware resets:** if firmware restores a protected control's original permissions, the next intentional profile change takes it back.
 * **Auto Tune:** samples frame rates only while it's enabled and running.
+* **The [Performance HUD](Performance-HUD):** reads frame rates, loads, clocks and temperatures only while it's on. It stops when the screen turns off.
 * **Host cleanup:** the host keeps a session timeout so it can clean up after a client that stalls. No timer runs while the host is idle.
 * **One notification:** background features share the notification *ClusterTune is tuning your clusters*. It stays while app detection, an overlay, the HUD, sleep monitoring, or boot restoration is active.
 
