@@ -405,6 +405,12 @@ class SystemHostTelemetrySource(
     private var previousTimeStats = emptyMap<String, TimeStatsCounters>()
     private var previousTimeStatsSampleNanos: Long? = null
     private var staleFrameSamples = 0
+    private var samplesSinceLayerCheck = 0
+
+    private companion object {
+        const val LAYER_ACTIVE_WINDOW_NANOS = 1_000_000_000L
+        const val LAYER_RECHECK_SAMPLES = 10
+    }
     private var previousCpu = emptyMap<Int?, HostCpuTicks>()
 
     override fun capabilities(): HostAutoCapabilities {
@@ -439,6 +445,7 @@ class SystemHostTelemetrySource(
         check(frameBackend != null) { "no SurfaceFlinger frame statistics for $packageName" }
         lastPresentedNanos = frameSessionStartedNanos
         staleFrameSamples = 0
+        samplesSinceLayerCheck = 0
         previousCpu = HostTelemetryParsers.procStat(fs.read("/proc/stat").orEmpty())
     }
 
@@ -522,6 +529,15 @@ class SystemHostTelemetrySource(
                 // The activation dump is the new counter baseline. Avoid a second large dump in the
                 // same binder call; the next sample will report deltas from this transition point.
                 return FrameReading("surfaceflinger-timestats", 500, frameLayer, 0, null, null, null, true)
+            }
+        }
+        else if (++samplesSinceLayerCheck >= LAYER_RECHECK_SAMPLES) {
+            samplesSinceLayerCheck = 0
+            val better = chooseLatencyLayer(listLayers(targetPackage))
+            if (better != null && better != frameLayer) {
+                frameLayer = better
+                lastPresentedNanos = frameSessionStartedNanos
+                staleFrameSamples = 0
             }
         }
         val layer = frameLayer ?: return FrameReading(frameBackend, 0, null, 0, null, null, null, true, "surface_layer_unavailable")
@@ -608,18 +624,31 @@ class SystemHostTelemetrySource(
         return HostTelemetryParsers.surfaceLayers(result.stdout, packageName)
     }
 
+    /**
+     * Picks the layer that is actually presenting the game. The newest frame alone is not enough:
+     * on the RP4 Pro the activity window of an emulator (2 FPS of UI updates) often has a newer
+     * frame than the game's SurfaceView (50 FPS), which made the HUD report 2 FPS. Layers are
+     * ranked by how many frames they presented in the rolling window; the newest frame only
+     * discards dead layers and breaks ties.
+     */
     private fun chooseLatencyLayer(layers: List<String>, newerThanNanos: Long? = null): String? {
         if (layers.isEmpty()) return null
         // The layer parser applies the command-safety bound. Probe every retained candidate before
         // choosing so lexical ordering cannot hide a later, actively presenting application layer.
-        return layers.map { layer ->
+        val probed = layers.mapNotNull { layer ->
             val result = runCatching { runner.run(listOf(dumpsys, "SurfaceFlinger", "--latency", layer)) }.getOrNull()
-            val latest = result?.takeIf { it.exitCode == 0 && !it.timedOut && !it.truncated }
-                ?.let { HostTelemetryParsers.surfaceLatency(it.stdout).presentedNanos.lastOrNull() } ?: Long.MIN_VALUE
-            layer to latest
-        }.filter { (_, latest) ->
-            latest != Long.MIN_VALUE && (newerThanNanos == null || latest > newerThanNanos)
-        }.maxWithOrNull(compareBy<Pair<String, Long>> { it.second }.thenByDescending { it.first })?.first
+            val presented = result?.takeIf { it.exitCode == 0 && !it.timedOut && !it.truncated }
+                ?.let { HostTelemetryParsers.surfaceLatency(it.stdout).presentedNanos }
+                ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val latest = presented.last()
+            if (newerThanNanos != null && latest <= newerThanNanos) return@mapNotNull null
+            Triple(layer, latest, HostTelemetryParsers.rollingPresentedNanos(presented).size)
+        }
+        val newest = probed.maxOfOrNull { it.second } ?: return null
+        return probed
+            .filter { it.second >= newest - LAYER_ACTIVE_WINDOW_NANOS }
+            .maxWithOrNull(compareBy<Triple<String, Long, Int>> { it.third }.thenBy { it.second }.thenByDescending { it.first })
+            ?.first
     }
 
     private fun switchToTimeStats(targetPackage: String, fallbackLayers: List<String>): Boolean {

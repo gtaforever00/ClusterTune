@@ -150,6 +150,66 @@ class HostTelemetrySourceTest {
     }
 
     @Test
+    fun `latency selection prefers the layer presenting at game rate over a fresher slow UI layer`() {
+        // Captured on the RP4 Pro in Eden on 2026-12-17: the activity layer showed 2.2 FPS with
+        // gaps of 50-800 ms, while the SurfaceView (BLAST) layer showed 42-55 FPS. The activity
+        // layer's newest frame was 50 ms newer than the game's, which used to win the selection.
+        val game = "SurfaceView[dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity](BLAST)#508"
+        val ui = "dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity#503"
+        val end = 6_265_485_548_142L
+        val gameFrames = LongArray(120) { end - (119 - it) * 16_666_667L }
+        val uiGapsMs = longArrayOf(650, 350, 450, 550, 250, 750, 50, 800, 166, 633, 366)
+        val uiFrames = uiGapsMs.runningFold(end + 50_000_000L - uiGapsMs.sum() * 1_000_000L) { at, gap ->
+            at + gap * 1_000_000L
+        }.toLongArray()
+        val runner = RecordingRunner { arguments ->
+            when {
+                arguments.last() == "--list" -> success("$ui\n$game")
+                arguments.last() == game -> success(latency(*gameFrames))
+                arguments.last() == ui -> success(latency(*uiFrames))
+                else -> error("unexpected command: $arguments")
+            }
+        }
+        val source = source(runner, FakeClock(1_000L))
+
+        source.begin("dev.eden.eden_emulator", 60).getOrThrow()
+        val sample = source.sample()
+
+        assertEquals(game, sample.frameLayer)
+        assertTrue("fps ${sample.fpsMilli}", sample.fpsMilli!! in 55_000..65_000)
+    }
+
+    @Test
+    fun `latency layer is rechecked so a game layer that appears later replaces a slow one`() {
+        val game = "SurfaceView[com.game/com.game.Main](BLAST)#2"
+        val ui = "com.game/com.game.Main#1"
+        var gameVisible = false
+        var at = 20_000_000_000L
+        val runner = RecordingRunner { arguments ->
+            when {
+                arguments.last() == "--list" -> success(if (gameVisible) "$ui\n$game" else ui)
+                arguments.last() == game -> success(latency(*LongArray(120) { at - (119 - it) * 16_666_667L }))
+                arguments.last() == ui -> success(latency(at - 800_000_000L, at - 10_000_000L))
+                else -> error("unexpected command: $arguments")
+            }
+        }
+        val clock = FakeClock(10_000_000_000L)
+        val source = source(runner, clock)
+        source.begin("com.game", 60).getOrThrow()
+        assertEquals(ui, source.sample().frameLayer)
+
+        gameVisible = true
+        var layer: String? = null
+        repeat(20) {
+            at += 1_000_000_000L
+            clock.now += 1_000_000_000L
+            layer = source.sample().frameLayer
+        }
+
+        assertEquals(game, layer)
+    }
+
+    @Test
     fun `timestats sessions always re-enable and never disable a global owner`() {
         val runner = RecordingRunner { arguments ->
             when {
