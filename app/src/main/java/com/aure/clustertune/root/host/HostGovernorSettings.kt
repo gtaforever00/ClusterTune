@@ -103,6 +103,9 @@ class HostGovernorSettings internal constructor(
     }
     private fun persist() = store.save(GovernorRecord(bootId, owned.values.toList(), tuningWanted))
 
+    /** Whether the last profile asked for [MediatekTuning]; known after [recoverOrThrow]. */
+    val isTuningWanted: Boolean @Synchronized get() = tuningWanted
+
     @Synchronized
     fun recoverOrThrow(capabilities: HostCapabilities) {
         if (recovered) return
@@ -200,8 +203,9 @@ class HostGovernorSettings internal constructor(
 
     /**
      * Puts [MediatekTuning] back where something else changed it while a profile wants it, and returns
-     * how many nodes it wrote. On the Retroid Pocket 4 Pro the headroom is reset on every app switch
-     * and on wake, and a replaced host has released the tuning (see docs/rp4pro-app-tests.md).
+     * how many nodes it wrote. On the Retroid Pocket 4 Pro the headroom is reset after every launch
+     * boost, and a replaced host has released the tuning (see docs/rp4pro-app-tests.md). The host runs
+     * it on app switches, on wake and every few seconds ([HostTuningWatch]).
      */
     @Synchronized
     fun repairTuningOrThrow(capabilities: HostCapabilities): Int {
