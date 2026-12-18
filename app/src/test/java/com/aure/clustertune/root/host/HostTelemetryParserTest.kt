@@ -46,6 +46,58 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `surface latency keeps each frame's ready time and skips sentinels`() {
+        val parsed = HostTelemetryParsers.surfaceLatency(
+            "16666666\n1 300 250\n1 100 90\n1 200 ${Long.MAX_VALUE}\n1 400 0\n",
+        )
+
+        assertEquals(mapOf(100L to 90L, 300L to 250L), parsed.readyNanosByPresented)
+    }
+
+    @Test
+    fun `repeats are found in an ARMSX2 capture that presents each 17 fps frame twice`() {
+        // Silent Hill 3 at a raised resolution, 2026-12-18: ARMSX2's counter read 17.35-18.00.
+        val window = HostTelemetryParsers.surfaceLatency(fixture("latency-armsx2-doubled-17fps.txt"))
+        val repeats = HostTelemetryParsers.repeatedFrames(window.presentedNanos, window.readyNanosByPresented)
+        val game = window.presentedNanos.filterNot(repeats::contains)
+
+        assertEquals(35.0, fps(window.presentedNanos), 0.5)
+        assertEquals(17.7, fps(game), 0.4)
+    }
+
+    @Test
+    fun `repeats sent right after the original are found at 30 fps`() {
+        // Each 30 fps game frame is ready 4 ms after the last and its copy 29 ms later.
+        val (presented, ready) = frames(60) { index -> if (index % 2 == 0) 29_000_000L else 4_300_000L }
+        val repeats = HostTelemetryParsers.repeatedFrames(presented, ready)
+
+        assertEquals(30.0, fps(presented.filterNot(repeats::contains)), 1.0)
+    }
+
+    @Test
+    fun `a steady 60 fps game keeps every frame`() {
+        val (presented, ready) = frames(120) { index -> 16_666_667L + (index % 3 - 1) * 1_500_000L }
+
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented, ready).isEmpty())
+    }
+
+    @Test
+    fun `occasional bunched frames are not treated as repeats`() {
+        // Real frames at 60 fps, with a 4 ms frame after a stall every tenth frame.
+        val (presented, ready) = frames(120) { index -> if (index % 10 == 0) 4_000_000L else 16_666_667L }
+
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented, ready).isEmpty())
+    }
+
+    @Test
+    fun `repeats need a ready time for every frame`() {
+        val (presented, ready) = frames(60) { index -> if (index % 2 == 0) 29_000_000L else 4_300_000L }
+
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented, ready - presented[10]).isEmpty())
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented.take(5), ready).isEmpty())
+    }
+
+    @Test
     fun `frame history is limited to rolling two second window`() {
         val latest = 10_000_000_000L
         val values = listOf(latest - 3_000_000_000L, latest - 2_000_000_000L, latest - 1_000_000_000L, latest)
@@ -189,5 +241,22 @@ class HostTelemetryParserTest {
         assertEquals(42_000L, HostTelemetryParsers.thermalMilliCelsius("420"))
         assertEquals(42_000L, HostTelemetryParsers.thermalMilliCelsius("42000"))
         assertNull(HostTelemetryParsers.thermalMilliCelsius("999999"))
+    }
+
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResource("surfaceflinger/$name")) { "missing fixture $name" }.readText()
+
+    private fun fps(presented: List<Long>): Double =
+        (presented.size - 1) * 1_000_000_000.0 / (presented.last() - presented.first())
+
+    /** Frames presented one per 60 Hz refresh, each ready [readyGap] after the one before. */
+    private fun frames(count: Int, readyGap: (Int) -> Long): Pair<List<Long>, Map<Long, Long>> {
+        val presented = List(count) { 1_000_000_000L + it * 16_666_667L }
+        var ready = 990_000_000L
+        val readyByPresented = presented.mapIndexed { index, present ->
+            if (index > 0) ready += readyGap(index)
+            present to ready
+        }.toMap()
+        return presented to readyByPresented
     }
 }

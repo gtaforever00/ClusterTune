@@ -283,6 +283,37 @@ class HostTelemetrySourceTest {
     }
 
     @Test
+    fun `latency sample counts a frame presented twice once`() {
+        val layer = "SurfaceView[com.game/com.game.Main](BLAST)#1"
+        val clock = FakeClock(1_000L)
+        // 120 refreshes at 60 Hz; each 30 fps game frame is ready 4 ms after the copy before it.
+        val dump = buildString {
+            append("16666667\n")
+            var ready = 1_000_000_000L
+            repeat(120) { index ->
+                ready += if (index % 2 == 0) 29_000_000L else 4_300_000L
+                append("1 ${2_000_000_000L + index * 16_666_667L} $ready\n")
+            }
+        }
+        val runner = RecordingRunner { arguments ->
+            when {
+                arguments.last() == "--list" -> success(layer)
+                "--latency" in arguments -> success(dump)
+                else -> error("unexpected command: $arguments")
+            }
+        }
+        val source = source(runner, clock)
+        source.begin("com.game", 30).getOrThrow()
+
+        val sample = source.sample()
+
+        assertEquals(30_000.0, sample.fpsMilli!!.toDouble(), 600.0)
+        assertEquals(120, sample.frameCount)
+        // Every game frame takes two refreshes, which is on target at 30 FPS.
+        assertEquals(0, sample.slowFrameRatioPermille)
+    }
+
+    @Test
     fun `latency sample reports lows once a minute of frames has been seen`() {
         val layer = "SurfaceView[com.game/com.game.Main](BLAST)#1"
         val clock = FakeClock(1_000L)

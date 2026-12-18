@@ -73,6 +73,8 @@ data class HostCpuTicks(val total: Long, val idle: Long)
 data class HostFrameWindow(
     val refreshPeriodNanos: Long?,
     val presentedNanos: List<Long>,
+    /** When each presented frame finished rendering (the third `--latency` column), if known. */
+    val readyNanosByPresented: Map<Long, Long> = emptyMap(),
 )
 
 data class HostGpuBusyValue(
@@ -137,13 +139,54 @@ object HostTelemetryParsers {
         val first = lines.next().split(Regex("\\s+"))
         val refresh = first.singleOrNull()?.toLongOrNull()?.takeIf { it in 1L..1_000_000_000L }
         val presented = mutableListOf<Long>()
+        val ready = mutableMapOf<Long, Long>()
         while (lines.hasNext() && presented.size < 512) {
             val values = lines.next().split(Regex("\\s+")).mapNotNull(String::toLongOrNull)
             val actualPresent = values.getOrNull(1)?.takeIf { it > 0L && it != Long.MAX_VALUE }
-            if (actualPresent != null) presented += actualPresent
+            if (actualPresent != null) {
+                presented += actualPresent
+                values.getOrNull(2)?.takeIf { it > 0L && it != Long.MAX_VALUE }?.let { ready.putIfAbsent(actualPresent, it) }
+            }
         }
-        return HostFrameWindow(refresh, presented.distinct().sorted())
+        return HostFrameWindow(refresh, presented.distinct().sorted(), ready)
     }
+
+    /**
+     * Finds frames an app presented twice. Some emulators (ARMSX2, for one) send every game frame
+     * to the screen twice: the copy finishes rendering soon after the original, then a long gap
+     * follows until the next game frame. Presented times can't show this (one frame per refresh
+     * either way), but ready times can.
+     *
+     * A frame is a copy when its ready gap is under [REPEAT_GAP_RATIO] of both neighbouring gaps
+     * (of the one neighbour, at either end of the window). Copies only count when they form the
+     * pattern: at least [MIN_REPEAT_SHARE] of the gaps, and never two copies in a row. Otherwise
+     * nothing is returned, so a game with uneven but real frames keeps every frame.
+     *
+     * @param presentedNanos presented times in ascending order.
+     * @return the presented times of the copies, or an empty set when the pattern doesn't hold.
+     */
+    fun repeatedFrames(presentedNanos: List<Long>, readyNanosByPresented: Map<Long, Long>): Set<Long> {
+        if (presentedNanos.size < MIN_REPEAT_PATTERN_FRAMES) return emptySet()
+        val ready = presentedNanos.map { readyNanosByPresented[it] ?: return emptySet() }
+        val gaps = ready.zipWithNext { before, after -> after - before }
+        if (gaps.any { it <= 0L }) return emptySet()
+        val repeated = BooleanArray(presentedNanos.size)
+        for (i in gaps.indices) {
+            // gaps[i] is how soon frame i + 1 was ready after frame i.
+            val gap = gaps[i].toDouble()
+            val shortBefore = i == 0 || gap < REPEAT_GAP_RATIO * gaps[i - 1]
+            val shortAfter = i == gaps.lastIndex || gap < REPEAT_GAP_RATIO * gaps[i + 1]
+            if (shortBefore && shortAfter) repeated[i + 1] = true
+        }
+        val count = repeated.count { it }
+        if (count < MIN_REPEAT_SHARE * gaps.size) return emptySet()
+        if ((1 until repeated.size).any { repeated[it] && repeated[it - 1] }) return emptySet()
+        return presentedNanos.filterIndexed { index, _ -> repeated[index] }.toSet()
+    }
+
+    private const val REPEAT_GAP_RATIO = 0.6
+    private const val MIN_REPEAT_SHARE = 0.4
+    private const val MIN_REPEAT_PATTERN_FRAMES = 8
 
     fun rollingPresentedNanos(
         presentedNanos: List<Long>,
@@ -642,14 +685,18 @@ class SystemHostTelemetrySource(
         val sessionFrames = window.presentedNanos.filter { it >= frameSessionStartedNanos }
         val recent = HostTelemetryParsers.rollingPresentedNanos(sessionFrames)
         val newFrames = recent.count { it > lastPresentedNanos }
-        frameLows.addFrames(recent.filter { it > lastPresentedNanos })
+        // Frame rate, pacing and lows describe the game's own frames, so copies of a frame the
+        // app presented twice are left out. Staleness still counts every presented frame.
+        val repeats = HostTelemetryParsers.repeatedFrames(recent, window.readyNanosByPresented)
+        val gameFrames = if (repeats.isEmpty()) recent else recent.filterNot(repeats::contains)
+        frameLows.addFrames(gameFrames.filter { it > lastPresentedNanos })
         val latest = recent.lastOrNull()
         if (latest != null && latest > lastPresentedNanos) lastPresentedNanos = latest
-        val fpsMilli = if (recent.size >= 2) {
-            val span = recent.last() - recent.first()
-            if (span > 0L) (((recent.size - 1).toDouble() * 1_000_000_000_000.0) / span.toDouble()).roundToInt().coerceIn(0, 1_000_000) else null
+        val fpsMilli = if (gameFrames.size >= 2) {
+            val span = gameFrames.last() - gameFrames.first()
+            if (span > 0L) (((gameFrames.size - 1).toDouble() * 1_000_000_000_000.0) / span.toDouble()).roundToInt().coerceIn(0, 1_000_000) else null
         } else null
-        val intervals = recent.zipWithNext { before, after -> after - before }.filter { it > 0L }
+        val intervals = gameFrames.zipWithNext { before, after -> after - before }.filter { it > 0L }
         val p95 = intervals.sorted().let { sorted ->
             if (sorted.isEmpty()) null else sorted[(ceil(sorted.size * 0.95).toInt() - 1).coerceIn(0, sorted.lastIndex)]
         }
