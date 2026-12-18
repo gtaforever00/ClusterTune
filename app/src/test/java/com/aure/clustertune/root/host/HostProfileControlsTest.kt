@@ -224,6 +224,57 @@ class HostProfileControlsTest {
         assertEquals(untuned, f.tuning())
     }
 
+    @Test fun `a repair puts back headroom that an app switch reset`() {
+        val f = tunedFixture(); f.apply(f.request())
+        f.fs.values[MediatekTuning.NODES[0].path] = "1" // What the RP4 Pro does on an app switch or wake.
+        assertEquals(1, f.governors.repairTuningOrThrow(f.caps))
+        assertEquals(tuned, f.tuning())
+        assertEquals(436, f.fs.mode(MediatekTuning.NODES[0].path))
+        assertEquals(0, f.governors.repairTuningOrThrow(f.caps))
+        f.apply(f.stock()) // The original survives the repair.
+        assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `a repair leaves stock alone`() {
+        val f = tunedFixture()
+        assertEquals(0, f.governors.repairTuningOrThrow(f.caps))
+        f.apply(f.request()); f.apply(f.stock())
+        assertEquals(0, f.governors.repairTuningOrThrow(f.caps))
+        assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `a replaced host repairs the tuning the last profile asked for`() {
+        val f = tunedFixture(); f.apply(f.request())
+        val replacement = HostGovernorSettings(f.fs, f.governorStore, "boot")
+        replacement.recoverOrThrow(f.caps)
+        assertEquals(untuned, f.tuning())
+        assertEquals(3, replacement.repairTuningOrThrow(f.caps))
+        assertEquals(tuned, f.tuning())
+        replacement.applyOrThrow(f.engine, f.minimums, f.caps, f.stock())
+        assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `a replaced host after a reboot does not repair the tuning`() {
+        val f = tunedFixture(); f.apply(f.request())
+        MediatekTuning.NODES.zip(untuned).forEach { (node, value) -> f.fs.values[node.path] = value }
+        val afterReboot = HostGovernorSettings(f.fs, f.governorStore, "other-boot")
+        assertEquals(0, afterReboot.repairTuningOrThrow(f.caps))
+        assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `the journal keeps whether tuning is wanted`() {
+        val directory = java.nio.file.Files.createTempDirectory("governors").toFile()
+        try {
+            val node = OwnedGovernor("tuning:headroom", "1", "15", 436)
+            FileGovernorSettingsStore(directory).use { it.save(GovernorRecord("boot", listOf(node), tuningWanted = true)) }
+            FileGovernorSettingsStore(directory).use { assertEquals(GovernorRecord("boot", listOf(node), true), it.load()) }
+            FileGovernorSettingsStore(directory).use { it.save(GovernorRecord("boot", emptyList())) }
+            FileGovernorSettingsStore(directory).use { assertFalse(it.load()!!.tuningWanted) }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun `auto tune steps leave the tuning alone`() {
         val f = tunedFixture(); f.apply(f.request())
         f.apply(ApplyRequest(listOf(600), null, false, cpuIds = listOf("policy0"), maximumsOnly = true))

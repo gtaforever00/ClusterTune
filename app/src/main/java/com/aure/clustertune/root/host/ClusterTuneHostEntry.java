@@ -608,8 +608,9 @@ public final class ClusterTuneHostEntry {
                             return true;
                         }
                         case HostProtocol.REPAIR_CPU_MAXIMUMS: {
-                            ensureCapabilities();
+                            HostCapabilities discovered = ensureCapabilities();
                             int repaired = ppmFilesystem.repairRawMaximums();
+                            if (governorSettings != null) repaired += governorSettings.repairTuningOrThrow(discovered);
                             header(reply, true);
                             reply.writeInt(repaired);
                             return true;

@@ -40,7 +40,8 @@ internal fun validateHostProfileControls(capabilities: HostCapabilities, request
 }
 
 internal data class OwnedGovernor(val id: String, val original: String, val applied: String, val mode: Int)
-internal data class GovernorRecord(val bootId: String, val nodes: List<OwnedGovernor>)
+/** [tuningWanted]: the last profile asked for [MediatekTuning], which [HostGovernorSettings.repairTuningOrThrow] puts back. */
+internal data class GovernorRecord(val bootId: String, val nodes: List<OwnedGovernor>, val tuningWanted: Boolean = false)
 internal interface GovernorSettingsStore {
     fun load(): GovernorRecord?
     fun save(record: GovernorRecord)
@@ -63,12 +64,13 @@ internal class FileGovernorSettingsStore(private val directory: File) : Governor
         return GovernorRecord(requireNotNull(p.getProperty("boot")), (0 until count).map { i ->
             OwnedGovernor(requireNotNull(p.getProperty("id.$i")), requireNotNull(p.getProperty("original.$i")),
                 requireNotNull(p.getProperty("applied.$i")), p.getProperty("mode.$i").toInt())
-        })
+        }, p.getProperty("tuning") == "1")
     }
 
     override fun save(record: GovernorRecord) {
         val p = Properties().apply {
             setProperty("version", "1"); setProperty("boot", record.bootId); setProperty("count", record.nodes.size.toString())
+            setProperty("tuning", if (record.tuningWanted) "1" else "0")
             record.nodes.forEachIndexed { i, node ->
                 setProperty("id.$i", node.id); setProperty("original.$i", node.original)
                 setProperty("applied.$i", node.applied); setProperty("mode.$i", node.mode.toString())
@@ -93,17 +95,19 @@ class HostGovernorSettings internal constructor(
 ) : AutoCloseable {
     private val owned = linkedMapOf<String, OwnedGovernor>()
     private var recovered = false
+    private var tuningWanted = false
     private fun paths(capabilities: HostCapabilities): Map<String, String> = buildMap {
         capabilities.cpus.forEach { cpu -> cpu.governorPath?.let { put(cpu.id, it) } }
         capabilities.gpu?.let { gpu -> gpu.governorPath?.let { put("gpu:${gpu.id}", it) } }
         MediatekTuning.supported(fs).forEach { put(it.id, it.path) }
     }
-    private fun persist() = store.save(GovernorRecord(bootId, owned.values.toList()))
+    private fun persist() = store.save(GovernorRecord(bootId, owned.values.toList(), tuningWanted))
 
     @Synchronized
     fun recoverOrThrow(capabilities: HostCapabilities) {
         if (recovered) return
         store.load()?.takeIf { it.bootId == bootId }?.let { record ->
+            tuningWanted = record.tuningWanted
             val allowed = paths(capabilities)
             require(record.nodes.map { it.id }.distinct().size == record.nodes.size)
             record.nodes.forEach { node ->
@@ -132,7 +136,9 @@ class HostGovernorSettings internal constructor(
             capabilities.gpu?.let { gpu -> request.gpuGovernor?.let { put("gpu:${gpu.id}", it) } }
             if (!request.resetToStock) MediatekTuning.NODES.forEach { if (it.id in allowed) put(it.id, it.tuned) }
         }
+        val wantsTuning = MediatekTuning.NODES.any { it.id in desired }
         if (desired.isEmpty() && owned.isEmpty()) {
+            if (tuningWanted) { tuningWanted = false; persist() }
             if (minimums != null) minimums.applyOrThrow(engine, capabilities, request)
             else HostProfileApplyDispatcher.applyOrThrow(engine, capabilities, request)
             return
@@ -188,7 +194,36 @@ class HostGovernorSettings internal constructor(
                 "Governor/profile update failed: ${failure.message}" + (rollback.exceptionOrNull()?.let { "; ${it.message}" } ?: ""), failure)
         }
         owned.keys.retainAll(desired.keys)
+        tuningWanted = wantsTuning
         persist()
+    }
+
+    /**
+     * Puts [MediatekTuning] back where something else changed it while a profile wants it, and returns
+     * how many nodes it wrote. On the Retroid Pocket 4 Pro the headroom is reset on every app switch
+     * and on wake, and a replaced host has released the tuning (see docs/rp4pro-app-tests.md).
+     */
+    @Synchronized
+    fun repairTuningOrThrow(capabilities: HostCapabilities): Int {
+        recoverOrThrow(capabilities)
+        if (!tuningWanted) return 0
+        var repaired = 0
+        MediatekTuning.supported(fs).forEach { node ->
+            val current = fs.read(node.path)?.trim() ?: return@forEach
+            if (current == node.tuned) return@forEach
+            val mode = fs.mode(node.path) ?: error("cannot read tuning permissions for ${node.id}")
+            require(governorNamePattern.matches(current) && mode and 0x92 != 0) { "tuning is not writable for ${node.id}" }
+            val original = owned[node.id]
+            owned[node.id] = OwnedGovernor(node.id, original?.original ?: MediatekTuning.original(node.id, current), node.tuned, original?.mode ?: mode)
+            persist() // Write-ahead ownership before a command may run.
+            check(fs.mutate(listOf(HostMutation.Chmod(node.path, mode or 0x80),
+                HostMutation.WriteName(node.path, node.tuned), HostMutation.Chmod(node.path, mode)))) {
+                "cannot repair tuning for ${node.id}: ${fs.lastMutationError()}"
+            }
+            check(fs.read(node.path)?.trim() == node.tuned) { "tuning repair verification failed for ${node.id}" }
+            repaired++
+        }
+        return repaired
     }
 
     @Synchronized

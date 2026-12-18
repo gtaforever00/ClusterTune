@@ -61,11 +61,13 @@ class AppDetectionService : Service() {
     private var lastObservation: HostAppObservation? = null
     private var displayConfiguration: List<Triple<Int, Int, Float>> = emptyList()
     private val reconnect = Runnable { connect() }
-    private val repairCpuMaximums = Runnable {
+    private val repairDeviceState = Runnable { launchDeviceRepair() }
+    private val repairAfterAppSwitch = Runnable { launchDeviceRepair() }
+    private fun launchDeviceRepair() {
         scope.launch {
-            container.hostClient.repairCpuMaximums()
-                .onSuccess { if (it > 0) Log.i(TAG, "Restored $it stuck CPU maximums") }
-                .onFailure { Log.w(TAG, "Could not check for stuck CPU maximums", it) }
+            container.hostClient.repairDeviceState()
+                .onSuccess { if (it > 0) Log.i(TAG, "Restored $it stuck CPU maximums or tuning settings") }
+                .onFailure { Log.w(TAG, "Could not check CPU maximums and tuning", it) }
         }
     }
     private val firstObservationTimeout = Runnable {
@@ -80,8 +82,8 @@ class AppDetectionService : Service() {
             }
             if (interactive != null && interactive != screenInteractive) {
                 screenInteractive = interactive
-                handler.removeCallbacks(repairCpuMaximums)
-                if (interactive) WAKE_REPAIR_DELAYS_MS.forEach { handler.postDelayed(repairCpuMaximums, it) }
+                handler.removeCallbacks(repairDeviceState)
+                if (interactive) WAKE_REPAIR_DELAYS_MS.forEach { handler.postDelayed(repairDeviceState, it) }
                 recordEvent(
                     if (interactive) HistoryEventType.WAKE else HistoryEventType.SLEEP,
                     if (interactive) "Device awake" else "Device sleeping",
@@ -198,11 +200,15 @@ class AppDetectionService : Service() {
         failures = 0
         handler.removeCallbacks(firstObservationTimeout)
         handler.removeCallbacks(reconnect)
+        if (focusedPackages(lastObservation) != focusedPackages(observation) && lastObservation != null) {
+            handler.removeCallbacks(repairAfterAppSwitch)
+            handler.postDelayed(repairAfterAppSwitch, APP_SWITCH_REPAIR_DELAY_MS)
+        }
         lastObservation = observation
         if (!AppDetectionState.status.value.available) {
             Log.i(TAG, "App detection connected")
             container.historyLogger.recovered("app-detection")
-            handler.post(repairCpuMaximums)
+            handler.post(repairDeviceState)
             recordEvent(HistoryEventType.SERVICE, "App detection connected", "App profiles can follow visible apps.")
         }
         connectionAttemptLogged = false
@@ -309,6 +315,10 @@ class AppDetectionService : Service() {
          * maximum gets stuck. The second check covers a slow wake.
          */
         private val WAKE_REPAIR_DELAYS_MS = longArrayOf(6_000L, 20_000L)
+        /** The RP4 Pro resets its FPSGO headroom within about 3 s of an app switch. */
+        private const val APP_SWITCH_REPAIR_DELAY_MS = 5_000L
+        private fun focusedPackages(observation: HostAppObservation?): Set<String> =
+            observation?.windows.orEmpty().filter { it.focused }.mapTo(mutableSetOf()) { it.packageName }
         fun start(context: Context, retry: Boolean = false) {
             ContextCompat.startForegroundService(context, Intent(context, AppDetectionService::class.java)
                 .putExtra(EXTRA_RETRY, retry))
