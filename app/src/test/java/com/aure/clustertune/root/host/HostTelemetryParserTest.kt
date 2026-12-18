@@ -66,9 +66,27 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `repeats are found in an ARMSX2 capture that sends two of every three 30 fps frames twice`() {
+        // Silent Hill 3's title menu at native resolution, 2026-12-18: ARMSX2's counter read 29.95.
+        // 50 frames a second reach the screen; copies are 40% of the gaps, right at the old limit.
+        for (window in twoSecondWindows("latency-armsx2-30fps-copies-3-in-5.txt")) {
+            val (presented, ready) = window
+            val repeats = HostTelemetryParsers.repeatedFrames(presented, ready)
+
+            assertEquals(50.0, fps(presented), 1.0)
+            assertEquals(30.0, fps(presented.filterNot(repeats::contains)), 1.0)
+        }
+    }
+
+    @Test
     fun `real frames from device captures are all kept`() {
-        // Captured on the RP4 Pro, 2026-12-18.
+        // 2026-12-18. The ARMSX2 movie runs at 60 by ARMSX2's counter, but its frames are ready in
+        // pairs (9 ms, then 14-34 ms), so up to 35% of its gaps look short next to their neighbours.
         val captures = listOf(
+            "latency-armsx2-60fps-movie-bunched.txt" to 60.0,
+            // Later in the movie the pairs are tight (6-8 ms, then 24-28 ms): 0.36 of the gaps look
+            // like copies, but 0.1 of them fall in between, which copies never do.
+            "latency-armsx2-60fps-movie-pairs.txt" to 60.0,
             "latency-dolphin-60fps.txt" to 60.0,
             "latency-retroarch-60fps.txt" to 59.5,
             "latency-eden-60fps.txt" to 60.0,

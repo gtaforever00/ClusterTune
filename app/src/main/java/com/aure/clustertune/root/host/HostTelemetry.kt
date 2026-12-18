@@ -159,8 +159,10 @@ object HostTelemetryParsers {
      *
      * A frame is a copy when its ready gap is under [REPEAT_GAP_RATIO] of both neighbouring gaps
      * (of the one neighbour, at either end of the window). Copies only count when they form the
-     * pattern: at least [MIN_REPEAT_SHARE] of the gaps, and never two copies in a row. Otherwise
-     * nothing is returned, so a game with uneven but real frames keeps every frame.
+     * pattern: at least [MIN_REPEAT_SHARE] of the gaps, never two copies in a row, and short and
+     * long gaps clearly apart: at most [MAX_UNCLEAR_SHARE] of the gaps fall between a copy's gap and
+     * [UNCLEAR_GAP_RATIO] of their neighbours. Otherwise nothing is returned, so a game with uneven
+     * but real frames keeps every frame.
      *
      * @param presentedNanos presented times in ascending order.
      * @return the presented times of the copies, or an empty set when the pattern doesn't hold.
@@ -171,21 +173,30 @@ object HostTelemetryParsers {
         val gaps = ready.zipWithNext { before, after -> after - before }
         if (gaps.any { it <= 0L }) return emptySet()
         val repeated = BooleanArray(presentedNanos.size)
+        var unclear = 0
         for (i in gaps.indices) {
-            // gaps[i] is how soon frame i + 1 was ready after frame i.
-            val gap = gaps[i].toDouble()
-            val shortBefore = i == 0 || gap < REPEAT_GAP_RATIO * gaps[i - 1]
-            val shortAfter = i == gaps.lastIndex || gap < REPEAT_GAP_RATIO * gaps[i + 1]
-            if (shortBefore && shortAfter) repeated[i + 1] = true
+            // gaps[i] is how soon frame i + 1 was ready after frame i, against the shorter neighbour.
+            val neighbour = minOf(gaps.getOrElse(i - 1) { Long.MAX_VALUE }, gaps.getOrElse(i + 1) { Long.MAX_VALUE })
+            val ratio = gaps[i].toDouble() / neighbour
+            if (ratio < REPEAT_GAP_RATIO) repeated[i + 1] = true
+            else if (ratio < UNCLEAR_GAP_RATIO) unclear++
         }
         val count = repeated.count { it }
         if (count < MIN_REPEAT_SHARE * gaps.size) return emptySet()
+        if (unclear > MAX_UNCLEAR_SHARE * gaps.size) return emptySet()
         if ((1 until repeated.size).any { repeated[it] && repeated[it - 1] }) return emptySet()
         return presentedNanos.filterIndexed { index, _ -> repeated[index] }.toSet()
     }
 
-    private const val REPEAT_GAP_RATIO = 0.6
-    private const val MIN_REPEAT_SHARE = 0.4
+    // Measured on the RP4 Pro (2026-12-18). Copies: under 0.2 of their neighbours at 30 fps and
+    // up to 0.43 (once 0.49) at 17 fps. ARMSX2 sends 2 copies for every 3 frames at 30 (share 0.4).
+    // Real frames bunched in pairs (ARMSX2's 60 fps movie) reach a share of 0.45 at this ratio, but
+    // also have gaps in between: 0.05 or more of them from 0.45 to 0.8, mostly 0.1 to 0.2. Copies
+    // had at most 0.057 there (GPU-bound 17 fps), 0 at 30 fps.
+    private const val REPEAT_GAP_RATIO = 0.45
+    private const val MIN_REPEAT_SHARE = 0.3
+    private const val UNCLEAR_GAP_RATIO = 0.8
+    private const val MAX_UNCLEAR_SHARE = 0.06
     private const val MIN_REPEAT_PATTERN_FRAMES = 8
 
     fun rollingPresentedNanos(
