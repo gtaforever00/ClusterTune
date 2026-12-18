@@ -23,12 +23,12 @@ CPU temperature is `thermal_zone4`. Nothing else was written.
 
 1. **Headroom is reset on every app switch and on wake.** `bhr_opp` went from 15 to 1 within 3 s of
    pressing Home, and after a wake. It stayed 1 after returning to the game. The other two settings held.
-   The app does not reapply it, so Tuned and every profile lose their main gain after the first app
-   switch. What resets it is not known (FPSGO or Retroid's software).
+   The app did not reapply it, so Tuned and every profile lost their main gain after the first app
+   switch. What resets it is not known (FPSGO or Retroid's software). **Fixed**, see below.
 2. **The tuning is lost when the host restarts.** A killed host's governor journal puts the stock values
    back when the next host starts, but the app does not reapply them, because the CPU limits (which
    survive) still match the profile. The same happens after an app update. With Tuned, whose limits equal
-   Stock's, the app then reports Tuned while the device runs Stock.
+   Stock's, the app then reports Tuned while the device runs Stock. **Fixed**, see below.
 3. **Auto Tune misreads Eden's frame rate.** With `surfaceflinger-latency` it measured 2.2-2.5 FPS while
    Eden's counter showed 30 FPS (Mario Wonder). ArmSX2 measured correctly. This is not specific to the
    RP4 Pro.
@@ -75,7 +75,26 @@ Wonder, mode changed with the quick tile. 51 samples, 21:47-22:09.
 - **Stock** at the end: hard limits -1, UT enabled, `Final limit` 0 / 0 / 0, GPU cap 0 and floor 32,
   tuning 1 / 2 / 30, Standard floors.
 
+## Fix for problems 1 and 2
+
+The host's governor journal now also records whether the last profile asked for the tuning (Stock
+clears it). The existing repair call (`REPAIR_CPU_MAXIMUMS`) also writes any tuning node that is off
+its tuned value while that flag is set. The app makes the call when app detection connects (so after a
+host restart or an app update), 6 s and 20 s after wake, and 5 s after the focused app changes.
+
+Checked on the device at 22:18-22:22 with Tuned, reading the three nodes as root:
+
+| Case | 3 s after | 9-10 s after |
+|---|---|---|
+| Home pressed | headroom 1 | 15 / 3 / 37 |
+| Back to the game | headroom 1 | 15 / 3 / 37 |
+| Wake after 15 s asleep | headroom 1 | 15 / 3 / 37, still at 25 s |
+| Host killed | 15 / 3 / 37 (new host) | 15 / 3 / 37 |
+| `adb install -r` (app restarted by itself) | 15 / 3 / 30 | 15 / 3 / 37 |
+| Stock, then Home and back to the game | 1 / 2 / 30 | 1 / 2 / 30 |
+
+The app logged one "Restored ..." line for each reset.
+
 ## Still not tested
 
 - Battery drain with Tuned, and sessions over 20 minutes.
-- The headroom fix (problem 1) and the host-restart fix (problem 2), once written.

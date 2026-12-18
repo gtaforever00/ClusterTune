@@ -57,8 +57,9 @@ Details: `docs/rp4pro-app-tests.md`.
   held on all three clusters.
 - Auto Tune lowered CPU 4-6 to 700000 kHz and the GPU to 593 MHz at 30 FPS in ArmSX2.
 - Tuned held in Standard, Performance and High, and Stock restored everything.
-- Problems: headroom (`bhr_opp`) is reset to 1 on every app switch and on wake; the tuning is not
-  reapplied after a host restart or app update; Auto Tune reads about 2.5 FPS for Eden.
+- Problems: headroom (`bhr_opp`) was reset to 1 on every app switch and on wake, and the tuning was
+  not reapplied after a host restart or app update. Both are fixed: the host repairs the tuning after
+  these events. Still open: Auto Tune reads about 2.5 FPS for Eden.
 
 ## Still unverified
 

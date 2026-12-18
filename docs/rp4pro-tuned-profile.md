@@ -78,9 +78,8 @@ With underclock limits on top (FPS):
 
 One device, short runs, mostly still scenes, with the settings applied by a test script. On 2026-12-17
 the app applied Tuned on the device in Standard, Performance and High during play, and the settings held
-([app tests](rp4pro-app-tests.md)). Known problem: something resets the CPU headroom to 1 on every app
-switch and on wake, and the app does not put it back yet. Not yet tested: long sessions and battery
-drain.
+([app tests](rp4pro-app-tests.md)). Something resets the CPU headroom to 1 on every app switch and on
+wake; ClusterTune puts it back within about 8 s. Not yet tested: long sessions and battery drain.
 
 More detail: [Standard mode tuning](rp4pro-standard-mode-tuning.md) and
 [GPU governor investigation](rp4pro-gpu-governor.md).
