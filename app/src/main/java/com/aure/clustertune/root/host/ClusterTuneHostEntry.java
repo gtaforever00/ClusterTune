@@ -201,6 +201,7 @@ public final class ClusterTuneHostEntry {
         final HostMinimumProtection minimumProtection;
         final HostGovernorSettings governorSettings;
         final HostDeadlineTask maintenance;
+        final HostTuningWatch tuningWatch = new HostTuningWatch();
         volatile HostAutoSessionController autoController;
         volatile HostTelemetrySessionController telemetryController;
         HostAppMonitor appMonitor;
@@ -361,7 +362,7 @@ public final class ClusterTuneHostEntry {
             }
         }
 
-        /** No periodic task while idle or applying fixed profiles. Caller holds this monitor. */
+        /** No periodic task while idle or applying fixed profiles without tuning. Caller holds this monitor. */
         private void scheduleMaintenanceLocked() {
             Long next = null;
             if (!lifecycle.isStopping()) {
@@ -374,6 +375,10 @@ public final class ClusterTuneHostEntry {
                 }
                 if (telemetryController != null) {
                     Long deadline = telemetryController.nextMaintenanceDeadlineNanos();
+                    if (deadline != null && (next == null || deadline < next)) next = deadline;
+                }
+                if (governorSettings != null) {
+                    Long deadline = tuningWatch.deadline(System.nanoTime(), governorSettings.isTuningWanted());
                     if (deadline != null && (next == null || deadline < next)) next = deadline;
                 }
             }
@@ -420,6 +425,16 @@ public final class ClusterTuneHostEntry {
                             telemetry.expireIfNeeded();
                         } catch (Throwable throwable) {
                             log("telemetry session timeout cleanup failed: " + throwable);
+                        }
+                    }
+                    long now = System.nanoTime();
+                    if (governorSettings != null && tuningWatch.isDue(now)) {
+                        try {
+                            governorSettings.repairTuningOrThrow(ensureCapabilities());
+                            tuningWatch.checked(now, true);
+                        } catch (Throwable throwable) {
+                            tuningWatch.checked(now, false);
+                            log("tuning check failed: " + throwable);
                         }
                     }
                 } finally {

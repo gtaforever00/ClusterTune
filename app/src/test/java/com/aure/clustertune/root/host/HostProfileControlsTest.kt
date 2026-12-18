@@ -226,13 +226,25 @@ class HostProfileControlsTest {
 
     @Test fun `a repair puts back headroom that an app switch reset`() {
         val f = tunedFixture(); f.apply(f.request())
-        f.fs.values[MediatekTuning.NODES[0].path] = "1" // What the RP4 Pro does on an app switch or wake.
+        f.fs.values[MediatekTuning.NODES[0].path] = "1" // What PowerHAL writes when a launch boost ends.
         assertEquals(1, f.governors.repairTuningOrThrow(f.caps))
         assertEquals(tuned, f.tuning())
         assertEquals(436, f.fs.mode(MediatekTuning.NODES[0].path))
         assertEquals(0, f.governors.repairTuningOrThrow(f.caps))
         f.apply(f.stock()) // The original survives the repair.
         assertEquals(untuned, f.tuning())
+    }
+
+    @Test fun `whether tuning is wanted follows the last profile and survives a host replacement`() {
+        val f = tunedFixture()
+        assertFalse(f.governors.isTuningWanted)
+        f.apply(f.request())
+        assertTrue(f.governors.isTuningWanted)
+        val replacement = HostGovernorSettings(f.fs, f.governorStore, "boot")
+        replacement.recoverOrThrow(f.caps)
+        assertTrue(replacement.isTuningWanted)
+        replacement.applyOrThrow(f.engine, f.minimums, f.caps, f.stock())
+        assertFalse(replacement.isTuningWanted)
     }
 
     @Test fun `a repair leaves stock alone`() {
