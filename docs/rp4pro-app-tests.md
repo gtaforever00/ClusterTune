@@ -24,7 +24,8 @@ CPU temperature is `thermal_zone4`. Nothing else was written.
 1. **Headroom is reset on every app switch and on wake.** `bhr_opp` went from 15 to 1 within 3 s of
    pressing Home, and after a wake. It stayed 1 after returning to the game. The other two settings held.
    The app did not reapply it, so Tuned and every profile lost their main gain after the first app
-   switch. What resets it is not known (FPSGO or Retroid's software). **Fixed**, see below.
+   switch. Found later: MediaTek's PowerHAL resets it after every launch boost, also inside one app
+   (see "Headroom reset inside an app" below). **Fixed**, see below.
 2. **The tuning is lost when the host restarts.** A killed host's governor journal puts the stock values
    back when the next host starts, but the app does not reapply them, because the CPU limits (which
    survive) still match the profile. The same happens after an app update. With Tuned, whose limits equal
@@ -94,6 +95,34 @@ Checked on the device at 22:18-22:22 with Tuned, reading the three nodes as root
 | Stock, then Home and back to the game | 1 / 2 / 30 | 1 / 2 / 30 |
 
 The app logged one "Restored ..." line for each reset.
+
+## Headroom reset inside an app
+
+**Cause.** MediaTek's PowerHAL owns `bhr_opp`. Its config files are readable as the adb shell user:
+
+- `/vendor/etc/powercontable.xml` declares `PERF_RES_FPS_FBT_BHR_OPP` on
+  `/sys/module/fbt_cpu/parameters/bhr_opp`, range 0-15, `DefaultValue` 1.
+- `/vendor/etc/powerscntbl.xml` sets it to 15 in the `MTKPOWER_HINT_EXT_LAUNCH` scenario (and in the
+  WFD and multi-display ones). When the hint ends, PowerHAL writes its default, 1, whatever was there
+  before.
+- `/vendor/etc/power_app_cfg.xml` has per-app settings for 65 packages, none for Eden or ArmSX2.
+
+Android's launch boosts are short: the `*launch*` wake lock lasted 0.06-1.2 s, often several in a row.
+They also come for activities inside one app (a game list opening the game) and inside a running
+game, so no app switch shows them. PowerHAL can't be stopped without editing vendor files, so the host
+repairs the value.
+
+**Before the fix** (23:13-23:16, Tuned, `bhr_opp` and the focused window read every 0.5 s as the shell
+user): the app switch repair worked (Eden opened, 1, back to 15 after 5 s), but each reset inside Eden
+stayed: 10 s from the game list into a game until Home was pressed, then 80 s and over 62 s
+(until the end of the capture) during play.
+
+**Fix.** While the last profile wants the tuning, the host also runs the repair every 2 s on its
+maintenance timer (`HostTuningWatch`; 30 s after a failed check, no timer with Stock). The app's
+repairs after app switches, wake and reconnects stay, because they also fix the CPU maximums.
+
+**After the fix** (23:40-23:44, same capture, Eden in a game the whole time): four resets, back to 15
+after 0.5, 1.1, 0.5 and 1.7 s, with no app switch.
 
 ## Still not tested
 

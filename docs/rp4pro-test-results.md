@@ -59,7 +59,8 @@ Details: `docs/rp4pro-app-tests.md`.
 - Tuned held in Standard, Performance and High, and Stock restored everything.
 - Problems: headroom (`bhr_opp`) was reset to 1 on every app switch and on wake, and the tuning was
   not reapplied after a host restart or app update. Both are fixed: the host repairs the tuning after
-  these events. Still open: Auto Tune reads about 2.5 FPS for Eden.
+  these events. The cause of the reset is PowerHAL's launch boost, which also comes inside one app, so
+  the host also checks the tuning every 2 s; resets now last under 2 s. Still open: Auto Tune reads about 2.5 FPS for Eden.
 
 ## Still unverified
 
