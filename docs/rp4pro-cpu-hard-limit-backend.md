@@ -142,8 +142,8 @@ under background load, see the lock tests). State was read as root.
   unit test only.
 - **Temperature:** under 45 C throughout.
 
-Not run on the device: a real game with a profile applied, a reboot, long sessions, Auto Tune, and a
-host crash or restart with a limit applied.
+On 2026-12-17 the limits also held with a real game for 16 minutes, sleep and wake, a reboot with boot
+restore, Auto Tune and a killed host ([app tests](rp4pro-app-tests.md)).
 
 ## How to check it on the device
 

@@ -48,12 +48,20 @@ Details: `docs/rp4pro-hard-limit-lock-tests.md`. Backend design: `docs/rp4pro-cp
 - CPUs 6 and 7 are isolated by the scheduler most of the time (`sched_isolated`), so
   `taskset` fails for them unless there is load.
 
+## App tests (2026-12-17)
+
+Details: `docs/rp4pro-app-tests.md`.
+
+- The hard limit backend held through sleep and wake, a killed host, 16 minutes of a real game, Auto
+  Tune and a reboot with boot restore on. Retroid's floors stayed up in the game and the caps below them
+  held on all three clusters.
+- Auto Tune lowered CPU 4-6 to 700000 kHz and the GPU to 593 MHz at 30 FPS in ArmSX2.
+- Tuned held in Standard, Performance and High, and Stock restored everything.
+- Problems: headroom (`bhr_opp`) is reset to 1 on every app switch and on wake; the tuning is not
+  reapplied after a host restart or app update; Auto Tune reads about 2.5 FPS for Eden.
+
 ## Still unverified
 
-- Whether Retroid re-raises CPU floors in real games, and policy0/policy7 caps over long
-  sessions.
-- The hard limit backend over long sessions, a reboot, a sleep and wake cycle, real games, Auto
-  Tune, and a host restart with a limit applied. It was verified through the installed app in all
-  three modes for profile apply, mode changes and Stock (`docs/rp4pro-cpu-hard-limit-backend.md`).
+- Battery drain with Tuned, and sessions over 20 minutes.
 - The GPU floor through the app (no slider).
 - What the three `gpu_utilization` numbers mean.
