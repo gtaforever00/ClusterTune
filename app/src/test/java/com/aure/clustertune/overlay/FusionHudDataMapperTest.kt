@@ -86,6 +86,18 @@ class FusionHudDataMapperTest {
     }
 
     @Test
+    fun autoTuneShowsEachCoreWhenItCarriesCoreLoads() {
+        val runtime = AdaptiveTuneRuntimeState(
+            active = true,
+            cpuClockKHz = mapOf(0 to 1_800_000L, 4 to 2_200_000L, 7 to 2_600_000L),
+            coreLoadPermille = listOf(100, 200, 300, 400, 500, 600, 700, 800),
+        )
+        val data = buildFusionHudData(null, runtime, policies, HudSystemStats())
+        assertEquals(8, data.clusters.size)
+        assertEquals(listOf(10, 20, 30, 40, 50, 60, 70, 80), data.clusters.map { it.percent })
+    }
+
+    @Test
     fun perCoreRowsReplaceClustersWhenTheHostSendsThem() {
         val loads = listOf(100, 200, 300, 400, 500, 600, 700, 800)
         val rows = coreRows(policies, loads, listOf(2000, 2600, 2700))

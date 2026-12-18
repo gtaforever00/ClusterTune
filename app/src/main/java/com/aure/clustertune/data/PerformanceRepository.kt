@@ -539,6 +539,7 @@ class PerformanceRepository(
                 policy.id to telemetry.cpuClockKHz.getOrNull(index)
             }.toMap(),
             gpuClockHz = telemetry.gpuClockHz,
+            coreLoadPermille = telemetry.coreLoadPermille,
             thermalMilliCelsius = telemetry.thermal.associate { reading ->
                 reading.type to reading.temperatureMilliCelsius
             },

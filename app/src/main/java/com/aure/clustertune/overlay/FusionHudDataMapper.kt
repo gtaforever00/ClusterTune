@@ -124,7 +124,7 @@ internal fun buildFusionHudData(
             cpuPercent = loads.filterNotNull().maxOrNull(),
             cpuClockMhz = clocks.filterNotNull().maxOrNull(),
             cpuTempC = cpuTemperatureCelsius(autoTune.thermalMilliCelsius),
-            clusters = clusters(policies, loads, clocks),
+            clusters = coreRows(policies, autoTune.coreLoadPermille, clocks).ifEmpty { clusters(policies, loads, clocks) },
         )
     } else {
         val usable = telemetry?.takeIf { it.frameConfidencePermille >= MIN_FRAME_CONFIDENCE_PERMILLE && !it.frameStale }
