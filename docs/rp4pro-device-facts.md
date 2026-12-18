@@ -58,28 +58,6 @@ Read on 2026-12-16; `type` is safe on all of them.
   `32`, which fit "no cap" and "no floor" in that index. `current_freqency` returns
   index and kHz (`32 350000`). `gpu_utilization` returns three numbers (`0 0 100`).
 
-## Memory and swap
-
-Read as the adb shell user on 2026-12-17.
-
-- RAM: `MemTotal` 8076364 kB (7.7 GiB).
-- Two swap areas, 8629640 kB (8.2 GiB) in all. That total is what the HUD's SWP row shows:
-
-  | Swap | Size (kB) | Priority |
-  |---|---|---|
-  | `/data/swap.img` (file on internal storage) | 4194300 | 0 |
-  | `/dev/block/zram0` (compressed RAM, lz4) | 4435340 | -2 |
-
-- The kernel fills the higher priority first, so pages go to the storage file before
-  zram.
-- zram: `/vendor/etc/fstab.enableswap` sets `zramsize=55%`. `swapon_all` in
-  `init.mt6893.rc` and `init.ago.rc` turns it on at boot. `init.ago.rc` also sets
-  `swappiness` 100 and `page-cluster` 0.
-- The swap file comes from no vendor init file. The global setting
-  `virtual_memory_mode` is `1`, so it is probably the system's virtual memory (RAM
-  extension) feature. Not confirmed.
-- lmkd uses PSI, with `ro.lmk.swap_free_low_percentage` 40 and `ro.lmk.swap_util_max` 90.
-
 ## Retroid's background writes
 
 - Retroid's own software repeatedly writes through PServer, in bursts seconds to tens of
