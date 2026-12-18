@@ -66,6 +66,23 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `real frames from device captures are all kept`() {
+        // Captured on the RP4 Pro, 2026-12-18.
+        val captures = listOf(
+            "latency-dolphin-60fps.txt" to 60.0,
+            "latency-retroarch-60fps.txt" to 59.5,
+            "latency-eden-60fps.txt" to 60.0,
+            "latency-eden-19fps.txt" to 19.7,
+        )
+        for ((name, expectedFps) in captures) {
+            for ((presented, ready) in twoSecondWindows(name)) {
+                assertTrue(name, HostTelemetryParsers.repeatedFrames(presented, ready).isEmpty())
+                assertEquals(name, expectedFps, fps(presented), 1.0)
+            }
+        }
+    }
+
+    @Test
     fun `repeats sent right after the original are found at 30 fps`() {
         // Each 30 fps game frame is ready 4 ms after the last and its copy 29 ms later.
         val (presented, ready) = frames(60) { index -> if (index % 2 == 0) 29_000_000L else 4_300_000L }
@@ -248,6 +265,19 @@ class HostTelemetryParserTest {
 
     private fun fps(presented: List<Long>): Double =
         (presented.size - 1) * 1_000_000_000.0 / (presented.last() - presented.first())
+
+    /**
+     * Every window of a capture the host would judge: frames from the last 2 s up to each frame,
+     * once a full 2 s has passed. Gives presented times and ready times by presented time.
+     */
+    private fun twoSecondWindows(name: String): List<Pair<List<Long>, Map<Long, Long>>> {
+        val capture = HostTelemetryParsers.surfaceLatency(fixture(name))
+        val all = capture.presentedNanos
+        return all.filter { it - all.first() >= 2_000_000_000L }
+            .map { latest -> HostTelemetryParsers.rollingPresentedNanos(all.filter { it <= latest }) }
+            .map { window -> window to capture.readyNanosByPresented }
+            .also { assertTrue("$name is shorter than 2 s", it.isNotEmpty()) }
+    }
 
     /** Frames presented one per 60 Hz refresh, each ready [readyGap] after the one before. */
     private fun frames(count: Int, readyGap: (Int) -> Long): Pair<List<Long>, Map<Long, Long>> {
