@@ -50,16 +50,39 @@ something in ARMSX2 changed in between (not found; ARMSX2 has PCSX2's "Skip Pres
 - Presented times can't show copies: they are one per refresh either way. Ready times (the third `--latency`
   column) can: at 30 fps each copy was ready 2-6 ms after the original and the next game frame 26-32 ms later; at
   17 fps the gaps were 12-20 ms and 40-48 ms. A fixed cut-off such as half a refresh misses the second case.
-- The host now drops copies (`HostTelemetryParsers.repeatedFrames`): a frame whose ready gap is under 60% of the
-  gaps on both sides, counted only when such frames are at least 40% of the window and never two in a row. FPS,
-  P95, slow ratio and lows use the remaining frames, for the HUD and Auto Tune alike; staleness counts every frame.
+- The host now drops copies (`HostTelemetryParsers.repeatedFrames`): a frame whose ready gap is under 45% of the
+  gaps on both sides, counted only when such frames are at least 30% of the window, never two in a row, and at most
+  6% of the gaps fall in between (from 45% to 80% of their shorter neighbour). FPS, P95, slow ratio and lows use the
+  remaining frames, for the HUD and Auto Tune alike; staleness counts every frame. (First version: 60% and 40%,
+  without the in-between check; see the device run below.)
 - Why it matters for Auto Tune: at a target of 30 it read 35 while the game ran at 17, so it saw the game as
   healthy. In that test the GPU was already at 836 MHz and 99% busy and all limits were at maximum, so nothing
   changed, but in a CPU-bound scene it could keep a limit that holds the game back.
 - Device result with the change: HUD and Auto Tune read 18 (average 17.5) against ARMSX2's 17.74; all limits stayed
   at maximum with a target of 30.
-- Not yet checked on the device: ARMSX2 at 30 with copies, and games that really run at 60 (Dolphin, RetroArch,
-  Eden), which must keep every frame. The 60 fps cases are only unit-tested with made-up timings.
+
+### Device run (2026-12-18)
+
+Games were started over adb (launch commands below). Each was judged on every 2 s window, as the host does.
+
+- Every frame kept, HUD matching the emulator: Dolphin (F-Zero GX, 60 against 59.97), RetroArch (ActRaiser, 60),
+  Eden (Cuphead, 60 against 60.6; Breath of the Wild, 19 against 19.3, closer than the 3 fps gap seen before).
+- ARMSX2, Silent Hill 3 at native resolution, broke the first version in two ways:
+  - At 30 fps (Konami logo, title menu) ARMSX2 sends 2 of every 3 frames twice: 50 presents a second, copies
+    exactly 40% of the gaps. The HUD flipped between 30 and 50.
+  - The intro movie runs at 60 by ARMSX2's counter, but its frames are ready in pairs (6-9 ms, then 14-34 ms).
+    Up to 47% of the gaps looked like copies, and the HUD dipped to about 34 in 54 of 94 samples. It is probably
+    30 fps video that the game itself shows twice; ARMSX2 counts both.
+- What separates them: copies leave almost no gaps between the short and long ones (at most 5.7%, in the GPU-bound
+  17 fps case; none at 30), while the movie has 5-21%. With the current rule, over every saved window: 0 of 704
+  copy windows missed, 2 of 1737 real windows halved. On the device over 160 s from a fresh start: the logo read 30
+  in 12 of 12 samples (ARMSX2 30.00) and the movie 60 in 87 of 87 (ARMSX2 58.72).
+- The movie only settles at 60 a few seconds in, and the HUD does not smooth its 1 s samples: judge ARMSX2 on
+  long runs, not single dumps.
+- ARMSX2 has `SkipDuplicateFrames = true`: it skips rendering a frame it thinks repeats the last one, then
+  presents the old image again, which is the cheap copy. Its own counter decides "new frame" from register
+  writes, so it is a heuristic too, not ground truth.
+- Not yet checked: real ARMSX2 gameplay at 30 with copies, and Auto Tune in ARMSX2 with the current rule.
 
 ## Open items
 
@@ -71,6 +94,13 @@ something in ARMSX2 changed in between (not found; ARMSX2 has PCSX2's "Skip Pres
 
 ## Testing on the device
 
+- Starting games over adb (the Pegasus launch commands): Dolphin `am start -n org.dolphinemu.dolphinemu/.ui.main.MainActivity
+  -a android.intent.action.VIEW -e AutoStartFile <path>`; RetroArch `-n com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture
+  -e ROM <path> -e LIBRETRO <core .so> -e CONFIGFILE <retroarch.cfg>` (force-stop it first, or it stays black); Eden
+  `-n dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity -a android.intent.action.VIEW -d <content://
+  tree document URI>` (no `--grant-read-uri-permission`); ARMSX2 `-n com.armsx2/.MainActivity -a android.intent.action.VIEW
+  -t application/octet-stream -d file:///<path>`. ARMSX2 takes buttons only as `input gamepad keyevent KEYCODE_BUTTON_START`.
+- For frame dumps use the game's `(BLAST)` layer: Eden also keeps a stale activity layer with old frames.
 - Toggle the HUD without the screen:
   `adb shell cmd statusbar click-tile com.aure.clustertune/com.aure.clustertune.tile.HudTileService`.
   Screenshots: `adb exec-out screencap -p > file.png`. `wm dismiss-keyguard` unlocks.
