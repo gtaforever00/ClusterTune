@@ -47,7 +47,7 @@ Strip sits flush with the top or bottom edge of the screen. Choose the edge unde
 
 ## What the numbers mean
 
-* **FPS** counts the frames the game puts on screen. It can read a little below an emulator's own counter: about 3 FPS lower on average in Eden, and within 1 in Dolphin.
+* **FPS** counts the frames the game puts on screen. It can read a little below an emulator's own counter: about 3 FPS lower on average in Eden, and within 1 in Dolphin. When an emulator shows each frame twice (ARMSX2 can), the second copy is not counted, so a 30 FPS game reads 30, not 60.
 * **AVG** is the average of the last minute. It starts again when you switch apps.
 * **1% and 0.1%** are the lows: the frame rate during the slowest frames of the last minute. One loading pause can pull them far down until it is a minute old.
 * **CPU** is the load of the busiest CPU cluster and the highest cluster clock. In Mega, each core has its own load and shows its cluster's clock.

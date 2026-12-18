@@ -41,6 +41,26 @@ Ported from [FusionHUD](https://github.com/The412Banner/FusionHUD) at commit `0d
 - Not checked: watts during a game on battery, the mode row in Performance and High Performance, Retroid's own
   overlays over the Strip, and outline 0 on the device (unit-tested).
 
+## Frames presented twice (2026-12-18)
+
+ARMSX2 (Silent Hill 3) sent each game frame to the screen twice, so the HUD and Auto Tune read 60 while ARMSX2's
+counter read 29.97, and 35 when it read 17.35. On 2026-12-17 the same game had measured 30 without copies, so
+something in ARMSX2 changed in between (not found; ARMSX2 has PCSX2's "Skip Presenting Duplicate Frames").
+
+- Presented times can't show copies: they are one per refresh either way. Ready times (the third `--latency`
+  column) can: at 30 fps each copy was ready 2-6 ms after the original and the next game frame 26-32 ms later; at
+  17 fps the gaps were 12-20 ms and 40-48 ms. A fixed cut-off such as half a refresh misses the second case.
+- The host now drops copies (`HostTelemetryParsers.repeatedFrames`): a frame whose ready gap is under 60% of the
+  gaps on both sides, counted only when such frames are at least 40% of the window and never two in a row. FPS,
+  P95, slow ratio and lows use the remaining frames, for the HUD and Auto Tune alike; staleness counts every frame.
+- Why it matters for Auto Tune: at a target of 30 it read 35 while the game ran at 17, so it saw the game as
+  healthy. In that test the GPU was already at 836 MHz and 99% busy and all limits were at maximum, so nothing
+  changed, but in a CPU-bound scene it could keep a limit that holds the game back.
+- Device result with the change: HUD and Auto Tune read 18 (average 17.5) against ARMSX2's 17.74; all limits stayed
+  at maximum with a target of 30.
+- Not yet checked on the device: ARMSX2 at 30 with copies, and games that really run at 60 (Dolphin, RetroArch,
+  Eden), which must keep every frame. The 60 fps cases are only unit-tested with made-up timings.
+
 ## Open items
 
 - The host does not report the frame range, so `minFrameMs` and `maxFrameMs` stay null and Full and Tiles show
