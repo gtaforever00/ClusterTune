@@ -16,9 +16,11 @@ values) and `HostGovernorSettings.kt` (apply, journal, rollback, restore).
 - **Awake cores:** alone it did nothing useful. With headroom it added about 7% in Wonder.
 - **GPU margin:** matters where the GPU clock is the limit (see `rp4pro-gpu-governor.md`).
 
-The device resets the headroom to 1 on every app switch and on wake. The host remembers that a profile
-wants the tuning and puts it back after those events and after a host restart
-(`HostGovernorSettings.repairTuningOrThrow`, results in `rp4pro-app-tests.md`).
+MediaTek's PowerHAL resets the headroom to 1 after every launch boost (`/vendor/etc/powerscntbl.xml`,
+default in `powercontable.xml`): on app switches, on wake, and on launches inside one app, such as an
+emulator starting a game. The host remembers that a profile wants the tuning and puts it back every
+2 s, after app switches and wake, and after a host restart (`HostGovernorSettings.repairTuningOrThrow`,
+`HostTuningWatch`; results in `rp4pro-app-tests.md`).
 
 The bundled **Tuned** profile is this tuning with every limit at its maximum ("Tuned, no cap" below).
 It has the same limits as Stock, so the app tells the two apart by which one was applied.
