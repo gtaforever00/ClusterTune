@@ -37,7 +37,7 @@ The size, position and lock are saved. Touches on the HUD don't reach the game, 
 | **Bar** | One line: FPS, GPU, CPU, memory, battery |
 | **Strip** | A band across the whole top or bottom of the screen: FPS, frame time and lows on the left, GPU, CPU and memory in the centre, battery and the time on the right |
 
-Every size can also show the time. **Settings → ClusterTune HUD** has the size, scale, background opacity and outline, plus a switch for each readout the chosen size can show. The frame rate graph and battery temperature start switched off.
+Every size can also show the time. **Settings → ClusterTune HUD** has the size, scale, background opacity and outline, plus a switch for each readout the chosen size can show. The frame rate graph starts switched off. Battery temperature starts on in Full, Tiles, Mega and Strip, and off in Pill and Bar, which are tight on room; once you flip its switch, your choice applies to every size.
 
 ### Strip
 
