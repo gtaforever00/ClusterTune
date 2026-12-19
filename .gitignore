@@ -10,3 +10,6 @@ captures/
 .kotlin/
 .local/
 .claude*
+!.claude/
+.claude/*
+!.claude/skills/
