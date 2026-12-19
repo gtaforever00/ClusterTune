@@ -10,8 +10,9 @@ PServer. Ask any questions that arise.
 
 - Add MediaTek support alongside the existing devices.
 - Keep the application ID `com.aure.clustertune`.
-- Put RP4 Pro work on `feat/rp4pro-support`. Push to `origin` (the fork); only fetch from
-  `upstream`.
+- Put RP4 Pro work on `feat/rp4pro-support` (no builds). Integrate on `develop`: every push
+  there publishes the public beta, and release tags must be on it. Push to `origin` (the
+  fork); only fetch from `upstream`.
 - Use `/mnt/d/Android/Sdk/platform-tools/adb.exe` for adb from WSL.
 - Read `docs/rp4pro-device-facts.md` before touching any frequency node.
 - Probe read-only before writing anything.

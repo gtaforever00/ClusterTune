@@ -5,7 +5,8 @@ to cut one are in the `release` skill (`.claude/skills/release/SKILL.md`).
 
 ## Retroid Pocket 4 Pro beta
 
-- Workflow: `.github/workflows/beta.yml`. Every push to `feat/rp4pro-support` rebuilds it.
+- Workflow: `.github/workflows/beta.yml`. Every push to `develop` rebuilds it. `feat/rp4pro-support` and
+  feature branches build nothing.
 - There is one static `beta` prerelease. The workflow moves the `beta` tag to the pushed
   commit and replaces the APK.
 - The app version is `<versionName>-<short sha>`, e.g. `0.1.0-6ddfbf0`.
@@ -15,7 +16,7 @@ to cut one are in the `release` skill (`.claude/skills/release/SKILL.md`).
 
 - Workflow: `.github/workflows/release.yml`. Pushing a tag that matches `v*` starts it.
 - The tag must match `versionName` in `app/build.gradle.kts` and point at a commit on
-  `feat/rp4pro-support`.
+  `develop`.
 - Each release gets a new tag. The in-app updater reads these.
 - `scripts/release.sh` comes from upstream. It writes its own versionCode scheme
   (major×10000 + minor×100 + patch), not the fork's, so the fork tags by hand.

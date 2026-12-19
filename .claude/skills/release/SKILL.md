@@ -9,14 +9,14 @@ Background (workflows, version codes, signing, updater): `docs/fork-releases.md`
 
 ## Beta
 
-Nothing to do by hand: every push to `feat/rp4pro-support` rebuilds the static `beta`
+Nothing to do by hand: every push to `develop` rebuilds the static `beta`
 prerelease. Check the run with `gh run list --workflow beta.yml`.
 
 ## Release
 
 Ask the user before tagging or pushing; a pushed tag publishes a release.
 
-1. Make sure the commit is on `feat/rp4pro-support` and pushed.
+1. Make sure the commit is on `develop` and pushed.
 2. Set `versionName` in `app/build.gradle.kts` to the new version (no leading `v`),
    commit it, and push.
 3. Tag that commit and push the tag; this starts `.github/workflows/release.yml`:

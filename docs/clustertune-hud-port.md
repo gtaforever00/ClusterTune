@@ -90,7 +90,7 @@ Games were started over adb (launch commands below). Each was judged on every 2 
   nothing for it. It would need adding to the host protocol.
 - The mode row shows only in Mega.
 - Lows are blank while Auto Tune is active (its runtime does not carry them). GPU name is never filled in.
-- Merge `feat/fusion-hud` into `feat/rp4pro-support` only when asked: pushing that branch publishes the public beta.
+- `feat/fusion-hud` is merged into `develop`; pushing `develop` publishes the public beta.
 
 ## Testing on the device
 

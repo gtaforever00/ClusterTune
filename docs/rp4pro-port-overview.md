@@ -7,7 +7,8 @@ What the Retroid Pocket 4 Pro port has to solve, how it does it, and where it st
 - Remotes: `origin` is the fork (`gtaforever00/ClusterTune`, SSH); `upstream` is the
   original project, fetch only.
 - RP4 Pro work goes on branch `feat/rp4pro-support`, based on upstream commit `eaa4f55`
-  (v1.5.0). The HUD is on `feat/fusion-hud`.
+  (v1.5.0). The HUD is on `feat/fusion-hud`. Both are merged into `develop`, the only
+  branch that publishes betas and releases.
 - App code has MediaTek CPU and GPU support and bundled profiles; see `git log`.
 - The device was probed read-only as the adb shell user on 2026-12-15. Full output:
   `docs/rp4pro-probe.md`. Facts drawn from it: `docs/rp4pro-device-facts.md`. Raw root
