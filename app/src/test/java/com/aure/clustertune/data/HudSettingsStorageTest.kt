@@ -60,4 +60,24 @@ class HudSettingsStorageTest {
         assertEquals(120, saved.xPx)
         assertEquals(80, saved.yPx)
     }
+
+    @Test
+    fun batteryTempIsOnByDefaultOnlyWhereThereIsRoomAndAChoiceWinsInEverySize() = runBlocking {
+        val storage = HudSettingsStorage(dataStore())
+        val expected = mapOf(
+            FusionSize.FULL to true, FusionSize.TILES to true, FusionSize.MEGA to true,
+            FusionSize.STRIP to true, FusionSize.PILL to false, FusionSize.BAR to false,
+            FusionSize.MINIMAL to false,
+        )
+        expected.forEach { (size, on) ->
+            storage.persistSize(size)
+            assertEquals(size.token, on, storage.settings.first().config.showBatteryTemp)
+        }
+        storage.persistSwitch(HudSwitch.BATTERY_TEMP, true)
+        storage.persistSize(FusionSize.PILL)
+        assertEquals(true, storage.settings.first().config.showBatteryTemp)
+        storage.persistSwitch(HudSwitch.BATTERY_TEMP, false)
+        storage.persistSize(FusionSize.MEGA)
+        assertEquals(false, storage.settings.first().config.showBatteryTemp)
+    }
 }

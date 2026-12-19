@@ -47,10 +47,11 @@ class HudSettingsStorage(private val store: DataStore<Preferences>) {
 
     val settings: Flow<HudSettings> = store.data.map { p ->
         val d = FusionHudConfig()
+        val size = p[sizeKey]?.let(FusionSize::from) ?: d.size
         fun show(s: HudSwitch) = p[showKeys.getValue(s)] ?: s.read(d)
         HudSettings(
             config = d.copy(
-                size = p[sizeKey]?.let(FusionSize::from) ?: d.size,
+                size = size,
                 scale = (p[scaleKey] ?: d.scale).coerceIn(MIN_HUD_SCALE, MAX_HUD_SCALE),
                 opacity = (p[opacityKey] ?: d.opacity).coerceIn(0f, 1f),
                 outline = (p[outlineKey] ?: d.outline).coerceIn(0f, 1f),
@@ -67,7 +68,8 @@ class HudSettingsStorage(private val store: DataStore<Preferences>) {
                 showRam = show(HudSwitch.RAM),
                 showSwap = show(HudSwitch.SWAP),
                 showBattery = show(HudSwitch.BATTERY),
-                showBatteryTemp = show(HudSwitch.BATTERY_TEMP),
+                // Until the user flips the switch, it is on only in the sizes with room for it.
+                showBatteryTemp = p[showKeys.getValue(HudSwitch.BATTERY_TEMP)] ?: batteryTempOnByDefault(size),
                 showPower = show(HudSwitch.POWER),
                 showGpuName = show(HudSwitch.GPU_NAME),
                 showClock = show(HudSwitch.CLOCK),
@@ -92,6 +94,12 @@ class HudSettingsStorage(private val store: DataStore<Preferences>) {
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         store.edit(block)
     }
+}
+
+/** Sizes that show the battery temperature before the user has chosen; Pill and Bar stay compact. */
+internal fun batteryTempOnByDefault(size: FusionSize) = when (size) {
+    FusionSize.FULL, FusionSize.TILES, FusionSize.MEGA, FusionSize.STRIP -> true
+    else -> false
 }
 
 /** One on/off switch per readout, with the config field it controls. */
