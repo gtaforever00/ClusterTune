@@ -46,7 +46,8 @@ Details: `docs/rp4pro-hard-limit-lock-tests.md`. Backend design: `docs/rp4pro-cp
 - Disabling UT (index 1 in `policy_status`) is what lets the limit work in Performance and
   High. UT stayed off through mode changes and app launches in the tests.
 - CPUs 6 and 7 are isolated by the scheduler most of the time (`sched_isolated`), so
-  `taskset` fails for them unless there is load.
+  `taskset` fails for them unless there is load. CPU 7's cause and a tested switch
+  (`cpu7/core_ctl/min_cpus` 1): `docs/rp4pro-cpu7-parking.md`.
 
 ## App tests (2026-12-17)
 

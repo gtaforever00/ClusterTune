@@ -48,4 +48,4 @@ What the Retroid Pocket 4 Pro port has to solve, how it does it, and where it st
 - Limit, profile and performance-mode results from 2026-12-15, and what is still
   unverified: `docs/rp4pro-test-results.md`.
 - Other test write-ups: `docs/rp4pro-limit-test.md`, `docs/rp4pro-profile-tests.md`,
-  `docs/rp4pro-app-tests.md`, `docs/rp4pro-tuned-profile.md`.
+  `docs/rp4pro-app-tests.md`, `docs/rp4pro-tuned-profile.md`, `docs/rp4pro-cpu7-parking.md`.

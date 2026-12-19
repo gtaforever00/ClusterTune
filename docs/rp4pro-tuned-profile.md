@@ -29,7 +29,7 @@ is gone and the normal governor decides. This is the biggest gain of the three.
 
 Stock only guarantees that two of CPU 4-6 stay awake, so CPU 6 is often parked while game threads wait.
 This helps little on its own, because the clocks are still capped. With headroom it added about 7% in
-Super Mario Bros. Wonder. CPU 7 can still park.
+Super Mario Bros. Wonder. CPU 7 can still park: see [CPU 7 parking](rp4pro-cpu7-parking.md).
 
 ### GPU margin
 
