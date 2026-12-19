@@ -23,6 +23,7 @@ What the Retroid Pocket 4 Pro port has to solve, how it does it, and where it st
   hard user limit (`root/host/HostMediatekPpm.kt`). Design:
   `docs/rp4pro-cpu-hard-limit-backend.md`. Lock tests: `docs/rp4pro-hard-limit-lock-tests.md`.
 - Limits are always read back and may need reapplying.
+- What each CPU governor does with the limits: `docs/rp4pro-cpu-governors.md`.
 
 ## GPU
 
