@@ -10,6 +10,7 @@ ClusterTune controls CPU frequency ranges, GPU frequency limits and frequency go
 | Page | Covers |
 | --- | --- |
 | [Auto Tune](Auto-Tune) | Targets, what Auto Tune changes, when it pauses or stops, and its requirements |
+| [ClusterTune HUD](ClusterTune-HUD) | Turning the HUD on, its sizes and readouts, and why a value can be missing |
 | [How it works](How-It-Works) | Privileged access, app detection, ranges and governors, minimum-frequency protection, background activity, and History |
 
 ## Control ClusterTune from scripts, automations and apps

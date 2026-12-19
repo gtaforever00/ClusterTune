@@ -100,6 +100,7 @@ import com.aure.clustertune.ui.settings.DeviceExecutionMethodCard
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    hudSettingsStorage: com.aure.clustertune.data.HudSettingsStorage,
     onBack: () -> Unit,
     onColorSourceChange: (AppColorSource) -> Unit,
     onAccentColorChange: (Int) -> Unit,
@@ -114,6 +115,7 @@ fun SettingsScreen(
     onExportProfiles: () -> Unit,
     onImportProfiles: () -> Unit,
     onRequestAddQuickSettingsTile: () -> Unit,
+    onRequestAddHudTile: () -> Unit,
     canRequestAddQuickSettingsTile: Boolean,
     canDrawOverlays: Boolean,
     onOpenOverlayPermissionSettings: () -> Unit,
@@ -141,6 +143,7 @@ fun SettingsScreen(
     onRemoveAppAccess: (AppAccessItem) -> Unit,
 ) {
     var showResetConfirmation by remember { mutableStateOf(false) }
+    var showCredits by remember { mutableStateOf(false) }
 
     var updateIntervalText by remember(settings.updateCheckIntervalDays) {
         mutableStateOf(settings.updateCheckIntervalDays.toString())
@@ -160,6 +163,11 @@ fun SettingsScreen(
         configuration.screenWidthDp.dp,
         configuration.screenHeightDp.dp,
     )
+
+    if (showCredits) {
+        CreditsScreen(onBack = { showCredits = false })
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -212,6 +220,10 @@ fun SettingsScreen(
                 checked = settings.autoTuneEnabled,
                 onCheckedChange = onAutoTuneEnabledChange,
             )
+        }
+
+        SectionCard(title = stringResource(R.string.settings_performance_hud), symbol = "speed", density = density) {
+            HudSettingsContent(hudSettingsStorage)
         }
 
         SectionCard(title = stringResource(R.string.settings_updates), symbol = "update", density = density) {
@@ -281,6 +293,12 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.settings_add_tile))
                 }
+                OutlinedButton(
+                    onClick = onRequestAddHudTile,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_add_hud_tile))
+                }
             }
             Text(
                 text = stringResource(R.string.settings_add_tile_from_editor),
@@ -289,8 +307,7 @@ fun SettingsScreen(
             )
             SettingsControlGroup(label = stringResource(R.string.settings_single_tap)) {
                 TileBehaviorSelector(
-                    selected = settings.effectiveTileTapBehavior,
-                    autoTuneEnabled = settings.autoTuneEnabled,
+                    selected = settings.tileTapBehavior,
                     onChange = onTileTapBehaviorChange,
                 )
             }
@@ -509,6 +526,17 @@ fun SettingsScreen(
                 )
             }
         }
+
+        SectionCard(title = stringResource(R.string.credits_title), symbol = "info", density = density) {
+            Text(
+                text = stringResource(R.string.credits_settings_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { showCredits = true }) {
+                Text(stringResource(R.string.credits_open))
+            }
+        }
         }
     }
 
@@ -587,7 +615,6 @@ private fun SleepProfileSelector(
 @Composable
 internal fun TileBehaviorSelector(
     selected: TileInteractionBehavior,
-    autoTuneEnabled: Boolean,
     onChange: (TileInteractionBehavior) -> Unit,
 ) {
     Column(
@@ -609,18 +636,6 @@ internal fun TileBehaviorSelector(
                 title = stringResource(R.string.settings_profile_picker),
                 selected = selected == TileInteractionBehavior.SHOW_PROFILE_PICKER,
                 onClick = { onChange(TileInteractionBehavior.SHOW_PROFILE_PICKER) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (autoTuneEnabled) Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TileBehaviorOption(
-                title = stringResource(R.string.settings_performance_hud),
-                selected = selected == TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD,
-                onClick = { onChange(TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD) },
                 modifier = Modifier.weight(1f),
             )
         }

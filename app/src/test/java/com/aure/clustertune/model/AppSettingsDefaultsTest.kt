@@ -7,17 +7,6 @@ import org.junit.Test
 
 class AppSettingsDefaultsTest {
     @Test
-    fun `disabled experimental features fall back from HUD without losing the saved tile choice`() {
-        val settings = AppSettings(tileTapBehavior = TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD)
-        assertEquals(TileInteractionBehavior.SHOW_DIALOG, settings.effectiveTileTapBehavior)
-        assertEquals(TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD, settings.tileTapBehavior)
-        assertEquals(TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD, settings.copy(autoTuneEnabled = true).effectiveTileTapBehavior)
-        TileInteractionBehavior.entries.filter { it != TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD }.forEach { behavior ->
-            assertEquals(behavior, settings.copy(tileTapBehavior = behavior).effectiveTileTapBehavior)
-        }
-    }
-
-    @Test
     fun `fresh settings enable automatic stable update checks`() {
         val settings = AppSettings()
 

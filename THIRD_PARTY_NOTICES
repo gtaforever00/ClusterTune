@@ -5,6 +5,18 @@ ClusterTune's own source code and documentation are licensed under the MIT
 License in LICENSE. Third-party components retain their own licenses and
 copyright notices. The MIT grant does not replace those terms.
 
+FusionHUD (RP4 Pro fork only)
+-----------------------------
+The ClusterTune HUD view in the :fusionhud module is based on FusionHUD.
+FusionHUD (c) The412Banner - https://github.com/The412Banner/FusionHUD
+License: GNU General Public License, version 3.0 (licenses/GPL-3.0.txt) with an
+additional section 7(b) attribution requirement (licenses/FusionHUD-ATTRIBUTION.md).
+Pinned source: commit 0d05bb9 (release 1.2). Files taken from it keep their
+original copyright headers and are marked where they were modified.
+Because the fork's APK includes this code, the APK as a whole is distributed
+under GPL-3.0. ClusterTune's own source files outside the :fusionhud module stay
+under the MIT License in LICENSE.
+
 Bundled font
 ------------
 app/src/main/res/font/material_symbols_rounded_200.ttf

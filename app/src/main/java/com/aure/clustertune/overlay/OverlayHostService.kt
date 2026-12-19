@@ -68,8 +68,10 @@ import com.aure.clustertune.quicktuner.QuickTunerApplyHandler
 import com.aure.clustertune.tile.QuickSettingsTileRefresher
 import com.aure.clustertune.ui.CompactOverlayMode
 import com.aure.clustertune.ui.CompactOverlayScreen
-import com.aure.clustertune.ui.PerformanceHudOverlay
-import com.aure.clustertune.ui.PerformanceHudUiModel
+import com.aure.clustertune.fusionhud.FusionEdge
+import com.aure.clustertune.fusionhud.FusionHudConfig
+import com.aure.clustertune.fusionhud.FusionHudView
+import com.aure.clustertune.model.CpuPolicyInfo
 import com.aure.clustertune.ui.SingleToast
 import com.aure.clustertune.ui.TunerViewModel
 import com.aure.clustertune.ui.theme.ClusterTuneTheme
@@ -82,6 +84,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
@@ -292,14 +296,19 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
     private val compactOverlayMode = MutableStateFlow(CompactOverlayMode.PROFILES)
     private val compactProfilePickerForeground = MutableStateFlow<ForegroundAppInfo?>(null)
     private val edgeHandleAppearance = MutableStateFlow<EdgeHandleAppearance?>(null)
-    private val performanceHudModel = MutableStateFlow(PerformanceHudUiModel())
     private val performanceHudForeground = MutableStateFlow<ForegroundAppInfo?>(null)
     private val performanceHudTelemetry = MutableStateFlow(PerformanceHudTelemetryState())
-    private val performanceHudGraphHistory = MutableStateFlow(PerformanceHudGraphHistory())
-    private val performanceHudVendorState = MutableStateFlow(PerformanceHudVendorState())
     private val performanceHudRefreshRateFps = MutableStateFlow<Int?>(null)
+    private val performanceHudPolicies = MutableStateFlow<List<CpuPolicyInfo>>(emptyList())
     private var performanceHudSessionJob: Job? = null
-    private val performanceHudVendorReader by lazy { PerformanceHudVendorStateReader(this) }
+    private var resumePerformanceHudOnWake = false
+    /** Bumped by every show and hide, so a show that was waiting for settings can tell it is stale. */
+    private var performanceHudToken = 0L
+    private var performanceHudStarting = false
+    // The Strip's edge from the saved look, and the dock the HUD window has now (null for a floating size).
+    private var performanceHudStripEdge = FusionEdge.TOP
+    private var performanceHudDock: FusionEdge? = null
+    private val hudSystemReader by lazy { HudSystemReader(this) }
 
     // OverlayWindowController uses applicationContext's WindowManager, which
     // renders on the default display. Service contexts may be non-visual and
@@ -308,9 +317,17 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                dismissOverlay()
-                hidePerformanceHud()
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    // A HUD that was on comes back when the user unlocks the device.
+                    if (windowController.isPerformanceHudShowing) resumePerformanceHudOnWake = true
+                    dismissOverlay()
+                    hidePerformanceHud()
+                }
+                Intent.ACTION_USER_PRESENT -> if (resumePerformanceHudOnWake) {
+                    resumePerformanceHudOnWake = false
+                    showPerformanceHud()
+                }
             }
         }
     }
@@ -322,22 +339,6 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
         AppForegroundNotification.start(this)
         AppDetectionService.start(this)
         registerScreenReceiver()
-        lifecycleScope.launch {
-            container.settingsStorage.settings
-                .map { it.autoTuneEnabled }
-                .distinctUntilChanged()
-                .retryTransientReads { error ->
-                    Log.w(TAG, "HUD settings unavailable; closing HUD before retry", error)
-                    if (windowController.isPerformanceHudShowing) hidePerformanceHud()
-                }
-                .catch { error ->
-                    Log.e(TAG, "HUD settings observer stopped", error)
-                    if (windowController.isPerformanceHudShowing) hidePerformanceHud()
-                }
-                .collect { enabled ->
-                    if (!enabled && windowController.isPerformanceHudShowing) hidePerformanceHud()
-                }
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -371,9 +372,10 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
         cancelCompactProfilePickerSession()
         performanceHudSessionJob?.cancel()
         performanceHudSessionJob = null
+        resumePerformanceHudOnWake = false
+        performanceHudRequestedState.value = false
         performanceHudForeground.value = null
         performanceHudTelemetry.value = PerformanceHudTelemetryState()
-        performanceHudGraphHistory.value = PerformanceHudGraphHistory()
         if (screenReceiverRegistered) {
             unregisterReceiver(screenReceiver)
             screenReceiverRegistered = false
@@ -394,25 +396,12 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
     }
 
     private fun togglePerformanceHud() {
-        lifecycleScope.launch {
-            if (!isPerformanceHudEnabled()) {
-                hidePerformanceHud()
-                return@launch
-            }
-            if (windowController.isPerformanceHudShowing) {
-                hidePerformanceHud()
-            } else {
-                showPerformanceHud()
-            }
+        if (windowController.isPerformanceHudShowing || performanceHudStarting || resumePerformanceHudOnWake) {
+            resumePerformanceHudOnWake = false
+            hidePerformanceHud()
+        } else {
+            showPerformanceHud()
         }
-    }
-
-    private suspend fun isPerformanceHudEnabled(): Boolean = try {
-        container.settingsStorage.settings.first().autoTuneEnabled
-    } catch (error: Exception) {
-        if (error is CancellationException) throw error
-        Log.w(TAG, "Unable to check experimental HUD setting", error)
-        false
     }
 
     private fun showPerformanceHud() {
@@ -421,35 +410,65 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
             stopIfIdle()
             return
         }
+        if (performanceHudStarting || windowController.isPerformanceHudShowing) return
         performanceHudRefreshRateFps.value = currentPerformanceHudRefreshRateFps()
-        val view = OverlayComposeViewFactory.create(this, this, this, this) {
-            val settings by container.settingsStorage.settings.collectAsStateWithLifecycle(
-                initialValue = AppSettings(),
-            )
-            val model by performanceHudModel.collectAsStateWithLifecycle()
-            ClusterTuneTheme(settings = settings) {
-                PerformanceHudOverlay(
-                    model = model,
-                    onAutoTuneTargetCommit = ::commitPerformanceHudTarget,
+        val token = ++performanceHudToken
+        performanceHudStarting = true
+        publishPerformanceHudRequested()
+        lifecycleScope.launch {
+            try {
+                val saved = container.hudSettingsStorage.settings.first()
+                val appSettings = container.settingsStorage.settings.first()
+                if (token != performanceHudToken) return@launch
+                val view = FusionHudView(this@OverlayHostService)
+                performanceHudStripEdge = saved.config.stripEdge
+                performanceHudDock = saved.config.dock()
+                view.setConfig(saved.config.copy(accentColor = appSettings.accentColor))
+                view.onDragBy = { dx, dy -> windowController.movePerformanceHudBy(dx, dy) }
+                view.onMoved = {
+                    val (x, y) = windowController.performanceHudPosition()
+                    lifecycleScope.launch { container.hudSettingsStorage.persistPosition(x, y) }
+                }
+                view.onSizeCycled = { size ->
+                    // Dock the window at once; the saved size reaches the collector a moment later.
+                    performanceHudDock = if (size.isDocked) performanceHudStripEdge else null
+                    windowController.setPerformanceHudDock(performanceHudDock)
+                    lifecycleScope.launch { container.hudSettingsStorage.persistSize(size) }
+                }
+                view.onLockChanged = { locked ->
+                    lifecycleScope.launch { container.hudSettingsStorage.persistLocked(locked) }
+                }
+                windowController.showPerformanceHud(
+                    view,
+                    PerformanceHudWindowConfig(xPx = saved.xPx, yPx = saved.yPx, dock = performanceHudDock),
                 )
-            }
-        }
-        runCatching { windowController.showPerformanceHud(view) }
-            .onSuccess { startPerformanceHudSession() }
-            .onFailure { throwable ->
+                startPerformanceHudSession(view)
+            } catch (throwable: Throwable) {
+                if (throwable is CancellationException) throw throwable
                 Log.e(TAG, "Failed to show performance HUD", throwable)
                 windowController.removePerformanceHud()
                 stopIfIdle()
+            } finally {
+                if (token == performanceHudToken) performanceHudStarting = false
+                publishPerformanceHudRequested()
             }
+        }
+    }
+
+    /** The HUD tile is lit while the HUD is showing or will return after the screen turns on. */
+    private fun publishPerformanceHudRequested() {
+        performanceHudRequestedState.value =
+            windowController.isPerformanceHudShowing || performanceHudStarting || resumePerformanceHudOnWake
     }
 
     private fun hidePerformanceHud() {
+        performanceHudToken++
+        performanceHudStarting = false
         val cleanupJob = performanceHudSessionJob
         cleanupJob?.cancel()
         performanceHudSessionJob = null
-        performanceHudModel.value = PerformanceHudUiModel()
-        performanceHudGraphHistory.value = PerformanceHudGraphHistory()
         windowController.removePerformanceHud()
+        publishPerformanceHudRequested()
         QuickSettingsTileRefresher.requestUpdate(applicationContext)
         if (cleanupJob == null) {
             stopIfIdle()
@@ -461,81 +480,50 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
         }
     }
 
-    /** Filled by the telemetry integration below; kept synchronous so QS toggles attach instantly. */
-    private fun startPerformanceHudSession() {
+    /** Feeds the HUD once a second and keeps its look in step with the saved settings. */
+    private fun startPerformanceHudSession(view: FusionHudView) {
+        val fpsAverage = HudFpsAverage()
         performanceHudSessionJob?.cancel()
-        performanceHudGraphHistory.value = PerformanceHudGraphHistory()
         performanceHudSessionJob = lifecycleScope.launch {
-            val graphAccumulator = PerformanceHudGraphAccumulator()
             coroutineScope {
+                launch {
+                    combine(
+                        container.hudSettingsStorage.settings,
+                        container.settingsStorage.settings.map { it.accentColor }.distinctUntilChanged(),
+                    ) { hud, accent -> hud.config.copy(accentColor = accent) }
+                        .distinctUntilChanged()
+                        .collect { config ->
+                            performanceHudStripEdge = config.stripEdge
+                            performanceHudDock = config.dock()
+                            view.setConfig(config)
+                            windowController.setPerformanceHudDock(performanceHudDock)
+                            // A bigger size can push the HUD off the screen; pull it back once it has been measured.
+                            view.post { windowController.refreshPerformanceHudLayout() }
+                        }
+                }
+                launch {
+                    while (performanceHudPolicies.value.isEmpty()) {
+                        performanceHudPolicies.value = runCatching {
+                            container.repository.observeState().first().policies
+                        }.getOrDefault(emptyList())
+                        if (performanceHudPolicies.value.isEmpty()) delay(PERFORMANCE_HUD_RETRY_INTERVAL_MS)
+                    }
+                }
                 launch {
                     while (true) {
                         performanceHudRefreshRateFps.value = currentPerformanceHudRefreshRateFps()
-                        performanceHudVendorState.value = withContext(Dispatchers.IO) {
-                            performanceHudVendorReader.read()
-                        }
+                        val system = withContext(Dispatchers.IO) { hudSystemReader.read() }
+                        val data = buildFusionHudData(
+                            telemetry = performanceHudTelemetry.value.sample,
+                            autoTune = AdaptiveTuneRuntime.state.value,
+                            policies = performanceHudPolicies.value,
+                            system = system,
+                        )
+                        view.setData(
+                            data.copy(fpsAvg = fpsAverage.add(data.fps, performanceHudForeground.value?.packageName)),
+                        )
                         delay(PERFORMANCE_HUD_SAMPLE_INTERVAL_MS)
                     }
-                }
-                launch {
-                    AdaptiveTuneRuntime.state.collect { runtime ->
-                        val source = runtime.performanceHudGraphSource() ?: return@collect
-                        val sampleIdentity = runtime.sampleTimestampNanos ?: return@collect
-                        performanceHudGraphHistory.value = graphAccumulator.record(
-                            source = source,
-                            sampleIdentity = sampleIdentity,
-                            framesPerSecond = runtime.performanceHudFramesPerSecond(),
-                            cpuLoadPercent = runtime.performanceHudCpuLoadPercent(),
-                            gpuBusyPercent = runtime.performanceHudGpuBusyPercent(),
-                        )
-                    }
-                }
-                launch {
-                    val profileContext = combine(
-                        container.profileStorage.effectiveProfileState,
-                        container.profileStorage.appProfileAssignments,
-                    ) { effective, assignments -> effective to assignments }
-                    val environment = combine(
-                        performanceHudVendorState,
-                        performanceHudRefreshRateFps,
-                        performanceHudGraphHistory,
-                    ) { vendor, refreshRateFps, graphHistory ->
-                        Triple(vendor, refreshRateFps, graphHistory)
-                    }
-                    combine(
-                        performanceHudTelemetry,
-                        AdaptiveTuneRuntime.state,
-                        performanceHudForeground,
-                        environment,
-                        profileContext,
-                    ) { telemetry, runtime, foreground, environmentState, (effective, assignments) ->
-                        val (vendor, refreshRateFps, graphHistory) = environmentState
-                        val packageName = runtime.packageName.takeIf { runtime.active }
-                            ?: foreground?.packageName
-                        val configuredTarget = packageName?.let { currentPackage ->
-                            assignments.firstOrNull { assignment ->
-                                assignment.packageName == currentPackage && assignment.isAutoTune
-                            }?.autoTuneTargetFps
-                        }
-                        val expectedGraphSource = if (runtime.active) {
-                            runtime.performanceHudGraphSource()
-                        } else {
-                            telemetry.performanceHudGraphSource(packageName)
-                        }
-                        val displayedGraphHistory = graphHistory.takeIf {
-                            expectedGraphSource != null && it.source == expectedGraphSource
-                        } ?: PerformanceHudGraphHistory()
-                        buildPerformanceHudUiModel(
-                            telemetry = telemetry.sample,
-                            autoTune = runtime,
-                            autoTunePackageName = packageName,
-                            configuredAutoTuneTargetFps = configuredTarget,
-                            displayRefreshRateFps = refreshRateFps,
-                            effectiveProfileName = effective?.name,
-                            vendorState = vendor,
-                            graphHistory = displayedGraphHistory,
-                        )
-                    }.collect(performanceHudModel::emit)
                 }
                 launch {
                     combine(
@@ -599,19 +587,6 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                                     backend = ClusterTunePerformanceHudTelemetryBackend(container.hostClient),
                                     sampleIntervalMillis = PERFORMANCE_HUD_SAMPLE_INTERVAL_MS,
                                 ).run(target) { state ->
-                                    val sample = state.sample
-                                    val source = state.performanceHudGraphSource(
-                                        context.foreground?.packageName,
-                                    )
-                                    if (sample != null && source != null) {
-                                        performanceHudGraphHistory.value = graphAccumulator.record(
-                                            source = source,
-                                            sampleIdentity = sample.timestampNanos,
-                                            framesPerSecond = sample.performanceHudFramesPerSecond(),
-                                            cpuLoadPercent = sample.performanceHudCpuLoadPercent(),
-                                            gpuBusyPercent = sample.performanceHudGpuBusyPercent(),
-                                        )
-                                    }
                                     performanceHudTelemetry.value = state
                                 }
                             }.onFailure { failure ->
@@ -627,37 +602,8 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
                 }
             }
         }
+        publishPerformanceHudRequested()
         QuickSettingsTileRefresher.requestUpdate(applicationContext)
-    }
-
-    private fun commitPerformanceHudTarget(
-        expectedPackageName: String,
-        expectedTargetFps: Int,
-        targetFps: Int,
-    ) {
-        if (targetFps <= 0) return
-        val capturedForeground = performanceHudForeground.value
-        val capturedRuntime = AdaptiveTuneRuntime.state.value
-        val capturedPackageName = capturedRuntime.packageName.takeIf { capturedRuntime.active }
-            ?: capturedForeground?.packageName
-            ?: return
-        if (capturedPackageName != expectedPackageName) return
-        lifecycleScope.launch {
-            if (!isPerformanceHudEnabled()) return@launch
-            val currentRuntime = AdaptiveTuneRuntime.state.value
-            val currentPackageName = currentRuntime.packageName.takeIf { currentRuntime.active }
-                ?: performanceHudForeground.value?.packageName
-            if (currentPackageName != expectedPackageName || !windowController.isPerformanceHudShowing) {
-                return@launch
-            }
-            val maximum = currentPerformanceHudRefreshRateFps()
-                ?: expectedTargetFps
-            container.profileStorage.updateAutoTuneTargetIfCurrent(
-                packageName = expectedPackageName,
-                expectedTargetFps = expectedTargetFps,
-                targetFps = targetFps.coerceIn(1, maximum.coerceAtLeast(1)),
-            )
-        }
     }
 
     private fun currentPerformanceHudRefreshRateFps(): Int? {
@@ -1182,7 +1128,7 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
     }
 
     private fun stopIfIdle() {
-        if (!keepEdgeHandle && !windowController.hasActiveOverlay && compactAssignmentMutationJob?.isActive != true) {
+        if (!keepEdgeHandle && !resumePerformanceHudOnWake && !windowController.hasActiveOverlay && compactAssignmentMutationJob?.isActive != true) {
             stopSelf()
         }
     }
@@ -1202,6 +1148,14 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
             screenReceiver,
             IntentFilter(Intent.ACTION_SCREEN_OFF),
             ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        // SystemUI sends USER_PRESENT, so Android drops it for a receiver that is not exported.
+        // The action is protected: only the system can send it.
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT),
+            ContextCompat.RECEIVER_EXPORTED,
         )
         screenReceiverRegistered = true
     }
@@ -1233,6 +1187,11 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
         private const val ACTION_SHOW_COMPACT_TUNER = "com.aure.clustertune.overlay.SHOW_COMPACT_TUNER"
         private const val ACTION_SHOW_PROFILE_PICKER = "com.aure.clustertune.overlay.SHOW_PROFILE_PICKER"
         private const val ACTION_SHOW_EDGE_HANDLE = "com.aure.clustertune.overlay.SHOW_EDGE_HANDLE"
+        private val performanceHudRequestedState = MutableStateFlow(false)
+
+        /** True while the HUD is showing, or hidden only because the screen is off. */
+        val performanceHudRequested: StateFlow<Boolean> = performanceHudRequestedState.asStateFlow()
+
         private const val ACTION_TOGGLE_PERFORMANCE_HUD = "com.aure.clustertune.overlay.TOGGLE_PERFORMANCE_HUD"
         private const val ACTION_PREVIEW_EDGE_HANDLE = "com.aure.clustertune.overlay.PREVIEW_EDGE_HANDLE"
         private const val ACTION_HIDE_EDGE_HANDLE = "com.aure.clustertune.overlay.HIDE_EDGE_HANDLE"
@@ -1318,3 +1277,6 @@ class OverlayHostService : LifecycleService(), ViewModelStoreOwner, SavedStateRe
         }
     }
 }
+
+/** The edge the HUD window docks to: the Strip's edge while Strip is the size, otherwise null. */
+internal fun FusionHudConfig.dock(): FusionEdge? = if (size.isDocked) stripEdge else null

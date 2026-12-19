@@ -309,6 +309,9 @@ class HostTelemetrySessionController(
         },
         unsupportedMetrics = unsupportedMetrics.map { it.take(HostProtocol.MAX_METADATA_LENGTH) }
             .distinct().take(HostProtocol.MAX_UNSUPPORTED_METRICS),
+        fps1PercentLowMilli = fps1PercentLowMilli?.coerceIn(0, 1_000_000),
+        fps01PercentLowMilli = fps01PercentLowMilli?.coerceIn(0, 1_000_000),
+        coreLoadPermille = coreLoadPermille.take(64).map { it?.coerceIn(0, 1000) },
     )
 
     private fun deadline(now: Long, timeoutNanos: Long): Long =

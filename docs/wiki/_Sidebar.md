@@ -2,6 +2,7 @@
 
 **Using the app**
 - [Auto Tune](Auto-Tune)
+- [ClusterTune HUD](ClusterTune-HUD)
 - [How it works](How-It-Works)
 
 **External API**

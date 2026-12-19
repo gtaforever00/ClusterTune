@@ -35,6 +35,10 @@ class AppContainer(context: Context) : AutoCloseable {
         SettingsStorage(appContext)
     }
 
+    val hudSettingsStorage: com.aure.clustertune.data.HudSettingsStorage by lazy {
+        com.aure.clustertune.data.HudSettingsStorage(appContext)
+    }
+
     val installedAppRepository: InstalledAppRepository by lazy {
         InstalledAppRepository(appContext, hostClient::readRecentAppPackages)
     }

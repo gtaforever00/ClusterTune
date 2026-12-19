@@ -29,6 +29,7 @@ Many games don't need the full speed of a handheld's processor. Lowering the lim
 * **Switch automatically:** a profile for each game, a separate profile while the screen is off, and your last profile restored after a reboot.
 * **Change profiles mid-game** from a Quick Settings tile or by swiping in from the left edge.
 * **Try Auto Tune** (experimental): give a game a target frame rate, and ClusterTune keeps its clocks as low as that allows.
+* **Watch performance** on a HUD over your game: frame rate, CPU and GPU load, memory, and battery.
 * **Automate it** with Tasker, MacroDroid, Automate, or ADB commands.
 
 ## Does it work on my device?
@@ -64,7 +65,7 @@ Updating keeps your profiles and settings. ClusterTune can check for new version
 
 1. **Open ClusterTune.** It looks for PServer, then root. Approve the `su` request if your root manager asks.
 2. **Allow the access it asks for:**
-   * **Overlay access** lets the Quick Settings controls and the edge picker appear over games.
+   * **Overlay access** lets the Quick Settings controls, the edge picker, and the ClusterTune HUD appear over games.
    * **Notifications** show a status notification while automation runs in the background.
 3. **Apply a profile** by tapping its circle, or tap **New profile** to make your own.
 
@@ -91,6 +92,16 @@ On the Retroid Pocket 4 Pro, every profile except **Stock** also lets the clocks
 
 Turn on **Enable autotune settings (experimental)** in Settings, then set a target FPS for a game in its **Auto Tune** tab. ClusterTune lowers CPU and GPU limits while the game keeps that frame rate, and raises them as soon as it falls short. For the best results, also cap the game's frame rate at the same value. See [Auto Tune](https://github.com/gtaforever00/ClusterTune/wiki/Auto-Tune) for details and limits.
 
+## ClusterTune HUD
+
+The HUD shows frame rate, CPU and GPU load, memory, and battery over any game. Tap **Add ClusterTune HUD tile** in **Settings → Quick access**, then use that Quick Settings tile to turn the HUD on and off.
+
+* **Tap** it to switch between six sizes, from a small FPS counter to a view of every CPU core.
+* **Drag** it to move it.
+* **Long press** to lock or unlock it.
+
+Choose its look and readouts in **Settings → ClusterTune HUD**. [What each number means, and why one can be missing](docs/wiki/ClusterTune-HUD.md).
+
 ## Automation apps and ADB
 
 ClusterTune works with automation apps such as Tasker, MacroDroid, and Automate, and with ADB commands from a computer. For example, you can apply a lighter profile when the battery runs low, or cap the GPU while charging.
@@ -101,7 +112,7 @@ Guides: [Tasker plugin](https://github.com/gtaforever00/ClusterTune/wiki/Tasker-
 
 ## Screenshots
 
-Taken on an AYN Odin 3.
+The app, on an AYN Odin 3:
 
 | Profiles | Profile editor |
 | --- | --- |
@@ -111,14 +122,29 @@ Taken on an AYN Odin 3.
 | --- | --- |
 | <img src="docs/screenshots/quick-tuner-overlay.png" alt="Quick tuner overlay opened from Quick Settings over the home screen" width="420"> | <img src="docs/screenshots/settings.png" alt="Settings" width="420"> |
 
+The ClusterTune HUD over a game, on a Retroid Pocket 4 Pro:
+
+| Mega | Tiles |
+| --- | --- |
+| <img src="docs/screenshots/hud-mega.png" alt="Mega size: GPU, every CPU core, memory, swap, performance mode, battery, FPS and lows" width="420"> | <img src="docs/screenshots/hud-tiles.png" alt="Tiles size: FPS, frame time, GPU, CPU, memory and battery in separate tiles" width="270"> |
+
+| Full | Pill | Minimal |
+| --- | --- | --- |
+| <img src="docs/screenshots/hud-full.png" alt="Full size: GPU, CPU, memory, battery, FPS and lows" width="270"> | <img src="docs/screenshots/hud-pill.png" alt="Pill size: FPS, GPU, CPU and battery" width="320"> | <img src="docs/screenshots/hud-minimal.png" alt="Minimal size: FPS and lows" width="210"> |
+
+| Bar |
+| --- |
+| <img src="docs/screenshots/hud-bar.png" alt="Bar size: FPS, GPU, CPU, memory and battery on one line" width="690"> |
+
 ## Troubleshooting
 
 * **"No execution method found":** check that your device has PServer, or that your root manager grants `su` to ClusterTune. Then tap **Auto detect** in **Settings → Execution**.
-* **The controls don't appear over games:** allow **Overlay access** in **Settings → Permissions & access**.
+* **The controls or the HUD don't appear over games:** allow **Overlay access** in **Settings → Permissions & access**.
 * **A game doesn't switch profiles:** check its assignment in **Apps**, and make sure notifications for ClusterTune are allowed.
 * **"App automation needs attention":** ClusterTune lost its connection for detecting apps. It retries on its own. If the message keeps coming back, check **Settings → Execution** and your device's battery or background restrictions for ClusterTune.
 * **Auto Tune stops while a game is open:** check its status card. Some firmware doesn't provide the frame-rate or GPU readings Auto Tune needs.
-* **Clocks look wrong in a performance overlay:** see the AYN Thor note above, and compare with CPU-Z.
+* **The HUD shows a dash instead of a number:** see [when a value is missing](docs/wiki/ClusterTune-HUD.md#when-a-value-is-missing).
+* **Clocks look wrong in the device's own performance overlay:** see the AYN Thor note above, and compare with CPU-Z.
 
 Still stuck? Open a [GitHub issue](https://github.com/gtaforever00/ClusterTune/issues) with your device model, Android version, and whether you use PServer or root. **History → Share** creates a text file of recent changes and errors that you can attach. Please leave out private data.
 
@@ -126,7 +152,14 @@ Curious about what happens behind the scenes? [How ClusterTune works](https://gi
 
 ## License and credits
 
-ClusterTune is free and open source under the [MIT License](LICENSE). Version 1.4.0 and earlier were released under GPLv2 and keep that license. Third-party components and earlier contributions are credited in the [third-party notices](THIRD_PARTY_NOTICES).
+ClusterTune's own source code is free and open source under the [MIT License](LICENSE). Version 1.4.0 and earlier were released under GPLv2 and keep that license.
+
+**This fork's APK is licensed under GPL-3.0.** It includes the ClusterTune HUD from FusionHUD, which is GPL-3.0, so the APK as a whole is distributed under [GPL-3.0](licenses/GPL-3.0.txt). Source files outside the `fusionhud` module stay MIT. The source for every release is in this repository.
+
+FusionHUD © The412Banner — https://github.com/The412Banner/FusionHUD
+Licensed under GPL-3.0 with an additional §7(b) attribution requirement. See [the attribution terms](licenses/FusionHUD-ATTRIBUTION.md).
+
+Third-party components and earlier contributions are credited in the [third-party notices](THIRD_PARTY_NOTICES).
 
 Thanks to [Mau0x80](https://github.com/Mau0x80) for contributing and testing the QCS8550 Small Underclock frequency values.
 

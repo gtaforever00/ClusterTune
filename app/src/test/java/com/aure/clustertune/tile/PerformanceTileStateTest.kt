@@ -125,20 +125,12 @@ class PerformanceTileStateTest {
             resolveTileTapAction(TileInteractionBehavior.SHOW_PROFILE_PICKER, true),
         )
         assertEquals(
-            TileTapAction.TOGGLE_PERFORMANCE_HUD,
-            resolveTileTapAction(TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD, true),
-        )
-        assertEquals(
             TileTapAction.REQUEST_OVERLAY_PERMISSION,
             resolveTileTapAction(TileInteractionBehavior.SHOW_DIALOG, false),
         )
         assertEquals(
             TileTapAction.REQUEST_OVERLAY_PERMISSION,
             resolveTileTapAction(TileInteractionBehavior.SHOW_PROFILE_PICKER, false),
-        )
-        assertEquals(
-            TileTapAction.REQUEST_OVERLAY_PERMISSION,
-            resolveTileTapAction(TileInteractionBehavior.TOGGLE_PERFORMANCE_HUD, false),
         )
         assertEquals(
             TileTapAction.OPEN_APP,

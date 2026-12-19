@@ -43,6 +43,7 @@ import com.aure.clustertune.apps.AppDetectionState
 import com.aure.clustertune.permissions.missingAppAccess
 import com.aure.clustertune.sleep.SleepProfileMonitorService
 import com.aure.clustertune.tile.QuickSettingsTileAddResult
+import com.aure.clustertune.tile.QuickSettingsTile
 import com.aure.clustertune.tile.QuickSettingsTilePrompt
 import com.aure.clustertune.tile.QuickSettingsTileRefresher
 import com.aure.clustertune.ui.MainTunerScreen
@@ -161,6 +162,7 @@ class MainActivity : ComponentActivity() {
                     if (showSettings) {
                         SettingsScreen(
                             settings = settings,
+                            hudSettingsStorage = container.hudSettingsStorage,
                             onAutoTuneEnabledChange = viewModel::setAutoTuneEnabled,
                             appAccess = viewModel.appAccess.collectAsStateWithLifecycle().value,
                             onAppAccessChange = viewModel::setAppAccess,
@@ -199,6 +201,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onRequestAddQuickSettingsTile = {
                                 requestQuickSettingsTile(showResultToast = true)
+                            },
+                            onRequestAddHudTile = {
+                                requestQuickSettingsTile(showResultToast = true, tile = QuickSettingsTile.PERFORMANCE_HUD)
                             },
                             canRequestAddQuickSettingsTile = QuickSettingsTilePrompt.isSupported,
                             canDrawOverlays = canDrawOverlays,
@@ -413,8 +418,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestQuickSettingsTile(showResultToast: Boolean) {
-        QuickSettingsTilePrompt.request(this) { result ->
+    private fun requestQuickSettingsTile(
+        showResultToast: Boolean,
+        tile: QuickSettingsTile = QuickSettingsTile.TUNER,
+    ) {
+        QuickSettingsTilePrompt.request(this, tile) { result ->
             if (!showResultToast) return@request
             SingleToast.show(applicationContext, result.toToastMessage(), Toast.LENGTH_SHORT)
         }

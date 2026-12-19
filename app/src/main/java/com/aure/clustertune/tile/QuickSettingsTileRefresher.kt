@@ -9,13 +9,11 @@ object QuickSettingsTileRefresher {
     fun requestUpdate(context: Context) {
         val appContext = context.applicationContext
         PerformanceTileService.refreshActiveTile()
-        requestListeningState(appContext)
+        requestListeningState(appContext, PerformanceTileService::class.java)
+        requestListeningState(appContext, HudTileService::class.java)
     }
 
-    private fun requestListeningState(context: Context) {
-        TileService.requestListeningState(
-            context,
-            ComponentName(context, PerformanceTileService::class.java),
-        )
+    private fun requestListeningState(context: Context, tile: Class<out TileService>) {
+        TileService.requestListeningState(context, ComponentName(context, tile))
     }
 }

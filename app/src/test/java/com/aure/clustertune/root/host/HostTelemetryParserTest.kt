@@ -46,6 +46,93 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `surface latency keeps each frame's ready time and skips sentinels`() {
+        val parsed = HostTelemetryParsers.surfaceLatency(
+            "16666666\n1 300 250\n1 100 90\n1 200 ${Long.MAX_VALUE}\n1 400 0\n",
+        )
+
+        assertEquals(mapOf(100L to 90L, 300L to 250L), parsed.readyNanosByPresented)
+    }
+
+    @Test
+    fun `repeats are found in an ARMSX2 capture that presents each 17 fps frame twice`() {
+        // Silent Hill 3 at a raised resolution, 2026-12-18: ARMSX2's counter read 17.35-18.00.
+        val window = HostTelemetryParsers.surfaceLatency(fixture("latency-armsx2-doubled-17fps.txt"))
+        val repeats = HostTelemetryParsers.repeatedFrames(window.presentedNanos, window.readyNanosByPresented)
+        val game = window.presentedNanos.filterNot(repeats::contains)
+
+        assertEquals(35.0, fps(window.presentedNanos), 0.5)
+        assertEquals(17.7, fps(game), 0.4)
+    }
+
+    @Test
+    fun `repeats are found in an ARMSX2 capture that sends two of every three 30 fps frames twice`() {
+        // Silent Hill 3's title menu at native resolution, 2026-12-18: ARMSX2's counter read 29.95.
+        // 50 frames a second reach the screen; copies are 40% of the gaps, right at the old limit.
+        for (window in twoSecondWindows("latency-armsx2-30fps-copies-3-in-5.txt")) {
+            val (presented, ready) = window
+            val repeats = HostTelemetryParsers.repeatedFrames(presented, ready)
+
+            assertEquals(50.0, fps(presented), 1.0)
+            assertEquals(30.0, fps(presented.filterNot(repeats::contains)), 1.0)
+        }
+    }
+
+    @Test
+    fun `real frames from device captures are all kept`() {
+        // 2026-12-18. The ARMSX2 movie runs at 60 by ARMSX2's counter, but its frames are ready in
+        // pairs (9 ms, then 14-34 ms), so up to 35% of its gaps look short next to their neighbours.
+        val captures = listOf(
+            "latency-armsx2-60fps-movie-bunched.txt" to 60.0,
+            // Later in the movie the pairs are tight (6-8 ms, then 24-28 ms): 0.36 of the gaps look
+            // like copies, but 0.1 of them fall in between, which copies never do.
+            "latency-armsx2-60fps-movie-pairs.txt" to 60.0,
+            "latency-dolphin-60fps.txt" to 60.0,
+            "latency-retroarch-60fps.txt" to 59.5,
+            "latency-eden-60fps.txt" to 60.0,
+            "latency-eden-19fps.txt" to 19.7,
+        )
+        for ((name, expectedFps) in captures) {
+            for ((presented, ready) in twoSecondWindows(name)) {
+                assertTrue(name, HostTelemetryParsers.repeatedFrames(presented, ready).isEmpty())
+                assertEquals(name, expectedFps, fps(presented), 1.0)
+            }
+        }
+    }
+
+    @Test
+    fun `repeats sent right after the original are found at 30 fps`() {
+        // Each 30 fps game frame is ready 4 ms after the last and its copy 29 ms later.
+        val (presented, ready) = frames(60) { index -> if (index % 2 == 0) 29_000_000L else 4_300_000L }
+        val repeats = HostTelemetryParsers.repeatedFrames(presented, ready)
+
+        assertEquals(30.0, fps(presented.filterNot(repeats::contains)), 1.0)
+    }
+
+    @Test
+    fun `a steady 60 fps game keeps every frame`() {
+        val (presented, ready) = frames(120) { index -> 16_666_667L + (index % 3 - 1) * 1_500_000L }
+
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented, ready).isEmpty())
+    }
+
+    @Test
+    fun `occasional bunched frames are not treated as repeats`() {
+        // Real frames at 60 fps, with a 4 ms frame after a stall every tenth frame.
+        val (presented, ready) = frames(120) { index -> if (index % 10 == 0) 4_000_000L else 16_666_667L }
+
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented, ready).isEmpty())
+    }
+
+    @Test
+    fun `repeats need a ready time for every frame`() {
+        val (presented, ready) = frames(60) { index -> if (index % 2 == 0) 29_000_000L else 4_300_000L }
+
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented, ready - presented[10]).isEmpty())
+        assertTrue(HostTelemetryParsers.repeatedFrames(presented.take(5), ready).isEmpty())
+    }
+
+    @Test
     fun `frame history is limited to rolling two second window`() {
         val latest = 10_000_000_000L
         val values = listOf(latest - 3_000_000_000L, latest - 2_000_000_000L, latest - 1_000_000_000L, latest)
@@ -139,6 +226,21 @@ class HostTelemetryParserTest {
     }
 
     @Test
+    fun `mediatek ged gpu utilization uses the first number as percent`() {
+        assertEquals(760, HostTelemetryParsers.gpuBusyPermille(HostTelemetryParsers.gpuBusy("76 0 24\n", percentStyle = true)))
+        assertEquals(0, HostTelemetryParsers.gpuBusyPermille(HostTelemetryParsers.gpuBusy("0 0 100", percentStyle = true)))
+        assertEquals(1000, HostTelemetryParsers.gpuBusyPermille(HostTelemetryParsers.gpuBusy("100 0 0", percentStyle = true)))
+    }
+
+    @Test
+    fun `core loads cover every cpu up to the highest and keep gaps null`() {
+        val before = HostTelemetryParsers.procStat("cpu 0 0 0 0 0 0 0 0\ncpu0 0 0 0 100 0 0 0 0\ncpu2 0 0 0 100 0 0 0 0\n")
+        val after = HostTelemetryParsers.procStat("cpu 0 0 0 0 0 0 0 0\ncpu0 50 0 0 150 0 0 0 0\ncpu2 0 0 0 200 0 0 0 0\n")
+        assertEquals(listOf(500, null, 0), HostTelemetryParsers.coreLoadsPermille(before, after))
+        assertEquals(emptyList<Int?>(), HostTelemetryParsers.coreLoadsPermille(before, emptyMap()))
+    }
+
+    @Test
     fun `proc stat provides aggregate and per cpu deltas`() {
         val before = HostTelemetryParsers.procStat("cpu 10 0 10 80 0 0 0 0\ncpu0 5 0 5 40 0 0 0 0\n")
         val after = HostTelemetryParsers.procStat("cpu 20 0 20 160 0 0 0 0\ncpu0 10 0 10 80 0 0 0 0\n")
@@ -174,5 +276,35 @@ class HostTelemetryParserTest {
         assertEquals(42_000L, HostTelemetryParsers.thermalMilliCelsius("420"))
         assertEquals(42_000L, HostTelemetryParsers.thermalMilliCelsius("42000"))
         assertNull(HostTelemetryParsers.thermalMilliCelsius("999999"))
+    }
+
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResource("surfaceflinger/$name")) { "missing fixture $name" }.readText()
+
+    private fun fps(presented: List<Long>): Double =
+        (presented.size - 1) * 1_000_000_000.0 / (presented.last() - presented.first())
+
+    /**
+     * Every window of a capture the host would judge: frames from the last 2 s up to each frame,
+     * once a full 2 s has passed. Gives presented times and ready times by presented time.
+     */
+    private fun twoSecondWindows(name: String): List<Pair<List<Long>, Map<Long, Long>>> {
+        val capture = HostTelemetryParsers.surfaceLatency(fixture(name))
+        val all = capture.presentedNanos
+        return all.filter { it - all.first() >= 2_000_000_000L }
+            .map { latest -> HostTelemetryParsers.rollingPresentedNanos(all.filter { it <= latest }) }
+            .map { window -> window to capture.readyNanosByPresented }
+            .also { assertTrue("$name is shorter than 2 s", it.isNotEmpty()) }
+    }
+
+    /** Frames presented one per 60 Hz refresh, each ready [readyGap] after the one before. */
+    private fun frames(count: Int, readyGap: (Int) -> Long): Pair<List<Long>, Map<Long, Long>> {
+        val presented = List(count) { 1_000_000_000L + it * 16_666_667L }
+        var ready = 990_000_000L
+        val readyByPresented = presented.mapIndexed { index, present ->
+            if (index > 0) ready += readyGap(index)
+            present to ready
+        }.toMap()
+        return presented to readyByPresented
     }
 }

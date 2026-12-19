@@ -281,10 +281,7 @@ class SettingsStorage(private val context: Context) {
         }
     }
 
-    private fun parseBehavior(raw: String): TileInteractionBehavior {
-        return runCatching { TileInteractionBehavior.valueOf(raw) }
-            .getOrDefault(TileInteractionBehavior.SHOW_DIALOG)
-    }
+    private fun parseBehavior(raw: String): TileInteractionBehavior = parseTileInteractionBehavior(raw)
 
     private fun parseColorSource(raw: String): AppColorSource {
         return runCatching { AppColorSource.valueOf(raw) }
@@ -309,3 +306,8 @@ internal fun normalizeEdgeHandleOpacityPercent(opacityPercent: Int): Int {
         MAX_EDGE_HANDLE_OPACITY_PERCENT,
     )
 }
+
+/** Saved choices that no longer exist, such as the removed HUD tap action, open the quick tuner. */
+internal fun parseTileInteractionBehavior(raw: String): TileInteractionBehavior =
+    runCatching { TileInteractionBehavior.valueOf(raw) }
+        .getOrDefault(TileInteractionBehavior.SHOW_DIALOG)

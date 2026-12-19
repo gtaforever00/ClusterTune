@@ -115,9 +115,13 @@ class AppDetectionLifecycleTest {
             await { !VisibleAppWindowEvents.snapshots.value.isInteractive }
             assertTrue(VisibleAppWindowEvents.snapshots.value.packages.isEmpty())
             shell("input keyevent KEYCODE_WAKEUP")
-            shell("wm dismiss-keyguard")
-            await { VisibleAppWindowEvents.snapshots.value.isInteractive &&
-                VisibleAppWindowEvents.snapshots.value.packages.isNotEmpty() }
+            // A dismiss sent while the screen is still turning on is ignored and the keyguard then
+            // hides every app window, so keep asking until an app is visible again.
+            await {
+                shell("wm dismiss-keyguard")
+                VisibleAppWindowEvents.snapshots.value.isInteractive &&
+                    VisibleAppWindowEvents.snapshots.value.packages.isNotEmpty()
+            }
         } finally {
             shell("input keyevent KEYCODE_WAKEUP")
             context.stopService(Intent(context, AppDetectionService::class.java))

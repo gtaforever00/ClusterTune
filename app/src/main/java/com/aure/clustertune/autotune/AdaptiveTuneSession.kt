@@ -23,6 +23,8 @@ data class AdaptiveTuneObservation(
     /** Presentation-only host metrics; controller decisions intentionally ignore these. */
     val cpuClockKHz: Map<Int, Long?> = emptyMap(),
     val gpuClockHz: Long? = null,
+    /** Per-core load in permille, indexed by core; empty when the host sent none. */
+    val coreLoadPermille: List<Int?> = emptyList(),
     val thermalMilliCelsius: Map<String, Long> = emptyMap(),
     val frameConfidence: Double? = null,
     val slowFrameRatio: Double? = null,
@@ -257,6 +259,7 @@ class AdaptiveTuneSessionRunner(
                 p95FrameTimeMillis = frames?.p95FrameTimeMillis,
                 cpuLoad = observation.sample.cpuLoad,
                 cpuClockKHz = observation.cpuClockKHz,
+                coreLoadPermille = observation.coreLoadPermille,
                 gpuBusy = observation.sample.gpuBusy,
                 gpuClockHz = observation.gpuClockHz,
                 thermalMilliCelsius = observation.thermalMilliCelsius,

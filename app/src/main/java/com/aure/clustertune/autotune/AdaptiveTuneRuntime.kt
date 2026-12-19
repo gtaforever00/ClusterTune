@@ -18,6 +18,7 @@ data class AdaptiveTuneRuntimeState(
     val p95FrameTimeMillis: Double? = null,
     val cpuLoad: Map<Int, Double?> = emptyMap(),
     val cpuClockKHz: Map<Int, Long?> = emptyMap(),
+    val coreLoadPermille: List<Int?> = emptyList(),
     val gpuBusy: Double? = null,
     val gpuClockHz: Long? = null,
     val thermalMilliCelsius: Map<String, Long> = emptyMap(),

@@ -73,6 +73,8 @@ data class HostCpuTicks(val total: Long, val idle: Long)
 data class HostFrameWindow(
     val refreshPeriodNanos: Long?,
     val presentedNanos: List<Long>,
+    /** When each presented frame finished rendering (the third `--latency` column), if known. */
+    val readyNanosByPresented: Map<Long, Long> = emptyMap(),
 )
 
 data class HostGpuBusyValue(
@@ -137,13 +139,65 @@ object HostTelemetryParsers {
         val first = lines.next().split(Regex("\\s+"))
         val refresh = first.singleOrNull()?.toLongOrNull()?.takeIf { it in 1L..1_000_000_000L }
         val presented = mutableListOf<Long>()
+        val ready = mutableMapOf<Long, Long>()
         while (lines.hasNext() && presented.size < 512) {
             val values = lines.next().split(Regex("\\s+")).mapNotNull(String::toLongOrNull)
             val actualPresent = values.getOrNull(1)?.takeIf { it > 0L && it != Long.MAX_VALUE }
-            if (actualPresent != null) presented += actualPresent
+            if (actualPresent != null) {
+                presented += actualPresent
+                values.getOrNull(2)?.takeIf { it > 0L && it != Long.MAX_VALUE }?.let { ready.putIfAbsent(actualPresent, it) }
+            }
         }
-        return HostFrameWindow(refresh, presented.distinct().sorted())
+        return HostFrameWindow(refresh, presented.distinct().sorted(), ready)
     }
+
+    /**
+     * Finds frames an app presented twice. Some emulators (ARMSX2, for one) send every game frame
+     * to the screen twice: the copy finishes rendering soon after the original, then a long gap
+     * follows until the next game frame. Presented times can't show this (one frame per refresh
+     * either way), but ready times can.
+     *
+     * A frame is a copy when its ready gap is under [REPEAT_GAP_RATIO] of both neighbouring gaps
+     * (of the one neighbour, at either end of the window). Copies only count when they form the
+     * pattern: at least [MIN_REPEAT_SHARE] of the gaps, never two copies in a row, and short and
+     * long gaps clearly apart: at most [MAX_UNCLEAR_SHARE] of the gaps fall between a copy's gap and
+     * [UNCLEAR_GAP_RATIO] of their neighbours. Otherwise nothing is returned, so a game with uneven
+     * but real frames keeps every frame.
+     *
+     * @param presentedNanos presented times in ascending order.
+     * @return the presented times of the copies, or an empty set when the pattern doesn't hold.
+     */
+    fun repeatedFrames(presentedNanos: List<Long>, readyNanosByPresented: Map<Long, Long>): Set<Long> {
+        if (presentedNanos.size < MIN_REPEAT_PATTERN_FRAMES) return emptySet()
+        val ready = presentedNanos.map { readyNanosByPresented[it] ?: return emptySet() }
+        val gaps = ready.zipWithNext { before, after -> after - before }
+        if (gaps.any { it <= 0L }) return emptySet()
+        val repeated = BooleanArray(presentedNanos.size)
+        var unclear = 0
+        for (i in gaps.indices) {
+            // gaps[i] is how soon frame i + 1 was ready after frame i, against the shorter neighbour.
+            val neighbour = minOf(gaps.getOrElse(i - 1) { Long.MAX_VALUE }, gaps.getOrElse(i + 1) { Long.MAX_VALUE })
+            val ratio = gaps[i].toDouble() / neighbour
+            if (ratio < REPEAT_GAP_RATIO) repeated[i + 1] = true
+            else if (ratio < UNCLEAR_GAP_RATIO) unclear++
+        }
+        val count = repeated.count { it }
+        if (count < MIN_REPEAT_SHARE * gaps.size) return emptySet()
+        if (unclear > MAX_UNCLEAR_SHARE * gaps.size) return emptySet()
+        if ((1 until repeated.size).any { repeated[it] && repeated[it - 1] }) return emptySet()
+        return presentedNanos.filterIndexed { index, _ -> repeated[index] }.toSet()
+    }
+
+    // Measured on the RP4 Pro (2026-12-18). Copies: under 0.2 of their neighbours at 30 fps and
+    // up to 0.43 (once 0.49) at 17 fps. ARMSX2 sends 2 copies for every 3 frames at 30 (share 0.4).
+    // Real frames bunched in pairs (ARMSX2's 60 fps movie) reach a share of 0.45 at this ratio, but
+    // also have gaps in between: 0.05 or more of them from 0.45 to 0.8, mostly 0.1 to 0.2. Copies
+    // had at most 0.057 there (GPU-bound 17 fps), 0 at 30 fps.
+    private const val REPEAT_GAP_RATIO = 0.45
+    private const val MIN_REPEAT_SHARE = 0.3
+    private const val UNCLEAR_GAP_RATIO = 0.8
+    private const val MAX_UNCLEAR_SHARE = 0.06
+    private const val MIN_REPEAT_PATTERN_FRAMES = 8
 
     fun rollingPresentedNanos(
         presentedNanos: List<Long>,
@@ -232,6 +286,15 @@ object HostTelemetryParsers {
         val idle = current.idle - previous.idle
         if (total <= 0L || idle < 0L) return null
         return (((total - idle).coerceIn(0L, total) * 1000L) / total).toInt()
+    }
+
+    /** Load of CPU 0 up to the highest core in [current], one entry per core, null where unreadable. */
+    fun coreLoadsPermille(
+        previous: Map<Int?, HostCpuTicks>,
+        current: Map<Int?, HostCpuTicks>,
+    ): List<Int?> {
+        val highest = current.keys.filterNotNull().maxOrNull() ?: return emptyList()
+        return List((highest + 1).coerceAtMost(64)) { id -> cpuLoadPermille(previous[id], current[id]) }
     }
 
     fun cpuPolicyLoadPermille(
@@ -370,7 +433,57 @@ data class HostRawTelemetry(
     val gpuClockHz: Long?,
     val thermal: List<HostThermalReading>,
     val unsupportedMetrics: List<String>,
+    /** Average frame rate of the slowest 1% and 0.1% of frames in the last minute, in milli-FPS. */
+    val fps1PercentLowMilli: Int? = null,
+    val fps01PercentLowMilli: Int? = null,
+    val coreLoadPermille: List<Int?> = emptyList(),
 )
+
+/**
+ * Frame intervals over a rolling window, for the 1% and 0.1% lows. Each lows value is the
+ * average frame rate of the slowest 1% (or 0.1%) of intervals. It stays null until the window
+ * holds enough intervals for the slowest slice to be at least one frame (100 and 1000).
+ */
+class HostFrameLowsTracker(
+    private val windowNanos: Long = 60_000_000_000L,
+    private val maximumIntervals: Int = 4_000,
+) {
+    private data class Interval(val endNanos: Long, val nanos: Long)
+
+    private val intervals = ArrayDeque<Interval>()
+    private var lastFrameNanos: Long? = null
+
+    /** Adds presented-frame timestamps newer than any seen so far, in ascending order. */
+    fun addFrames(presentedNanos: List<Long>) {
+        for (frame in presentedNanos) {
+            val previous = lastFrameNanos
+            if (previous != null && frame <= previous) continue
+            if (previous != null) intervals.addLast(Interval(frame, frame - previous))
+            lastFrameNanos = frame
+        }
+        val newest = lastFrameNanos ?: return
+        while (intervals.isNotEmpty() && (intervals.size > maximumIntervals || intervals.first().endNanos < newest - windowNanos)) {
+            intervals.removeFirst()
+        }
+    }
+
+    /** Forget everything, for example when the presenting layer changes. */
+    fun reset() {
+        intervals.clear()
+        lastFrameNanos = null
+    }
+
+    fun fps1PercentLowMilli(): Int? = lowMilli(100)
+    fun fps01PercentLowMilli(): Int? = lowMilli(1000)
+
+    private fun lowMilli(sliceDivisor: Int): Int? {
+        if (intervals.size < sliceDivisor) return null
+        val slowest = intervals.map { it.nanos }.sortedDescending().take(intervals.size / sliceDivisor)
+        val mean = slowest.average()
+        if (mean <= 0.0) return null
+        return (1_000_000_000_000.0 / mean).roundToInt().coerceIn(0, 1_000_000)
+    }
+}
 
 interface HostTelemetrySource {
     fun capabilities(): HostAutoCapabilities
@@ -405,6 +518,13 @@ class SystemHostTelemetrySource(
     private var previousTimeStats = emptyMap<String, TimeStatsCounters>()
     private var previousTimeStatsSampleNanos: Long? = null
     private var staleFrameSamples = 0
+    private var samplesSinceLayerCheck = 0
+    private val frameLows = HostFrameLowsTracker()
+
+    private companion object {
+        const val LAYER_ACTIVE_WINDOW_NANOS = 1_000_000_000L
+        const val LAYER_RECHECK_SAMPLES = 10
+    }
     private var previousCpu = emptyMap<Int?, HostCpuTicks>()
 
     override fun capabilities(): HostAutoCapabilities {
@@ -439,6 +559,8 @@ class SystemHostTelemetrySource(
         check(frameBackend != null) { "no SurfaceFlinger frame statistics for $packageName" }
         lastPresentedNanos = frameSessionStartedNanos
         staleFrameSamples = 0
+        samplesSinceLayerCheck = 0
+        frameLows.reset()
         previousCpu = HostTelemetryParsers.procStat(fs.read("/proc/stat").orEmpty())
     }
 
@@ -451,6 +573,7 @@ class SystemHostTelemetrySource(
         lastPresentedNanos = 0L
         previousTimeStats = emptyMap()
         previousTimeStatsSampleNanos = null
+        frameLows.reset()
     }
 
     override fun sample(): HostRawTelemetry {
@@ -463,6 +586,7 @@ class SystemHostTelemetrySource(
             if (ids.isEmpty()) aggregateLoad
             else HostTelemetryParsers.cpuPolicyLoadPermille(previousCpu, cpuNow, ids) ?: aggregateLoad
         }
+        val coreLoads = HostTelemetryParsers.coreLoadsPermille(previousCpu, cpuNow)
         previousCpu = cpuNow
         val gpuLoad = HostTelemetryParsers.gpuBusyPermille(readGpuBusy())
         val cpuClocks = hostCapabilities.cpus.map { cpu -> cpu.curPath?.let { fs.read(it)?.toLongOrNull()?.takeIf { value -> value >= 0L } } }
@@ -495,6 +619,9 @@ class SystemHostTelemetrySource(
             gpuClockHz = gpuClock,
             thermal = thermals,
             unsupportedMetrics = unsupported,
+            fps1PercentLowMilli = frame.fps1LowMilli,
+            fps01PercentLowMilli = frame.fps01LowMilli,
+            coreLoadPermille = coreLoads,
         )
     }
 
@@ -508,20 +635,54 @@ class SystemHostTelemetrySource(
         val slowRatioPermille: Int?,
         val stale: Boolean,
         val reason: String? = null,
+        val fps1LowMilli: Int? = null,
+        val fps01LowMilli: Int? = null,
     )
 
     private fun sampleFrames(): FrameReading {
         val targetPackage = packageName ?: return FrameReading(null, 0, null, 0, null, null, null, true, "frame_session_not_started")
-        if (frameBackend == "surfaceflinger-timestats") return sampleTimeStats(targetPackage)
+        if (frameBackend == "surfaceflinger-timestats") {
+            // TimeStats is the fallback for a game that has no presenting layer yet (HUD started
+            // first). Once a layer is presenting, latency gives a steadier FPS and the lows, so
+            // look again now and then and switch back.
+            if (++samplesSinceLayerCheck >= LAYER_RECHECK_SAMPLES) {
+                samplesSinceLayerCheck = 0
+                val live = chooseLatencyLayer(
+                    listLayers(targetPackage),
+                    newerThanNanos = clock.nanoTime() - LAYER_ACTIVE_WINDOW_NANOS,
+                )
+                if (live != null) {
+                    frameLayer = live
+                    frameBackend = "surfaceflinger-latency"
+                    frameLows.reset()
+                    lastPresentedNanos = clock.nanoTime() - LAYER_ACTIVE_WINDOW_NANOS
+                    staleFrameSamples = 0
+                    previousTimeStats = emptyMap()
+                    previousTimeStatsSampleNanos = null
+                }
+            }
+            if (frameBackend == "surfaceflinger-timestats") return sampleTimeStats(targetPackage)
+        }
         if (frameLayer == null || staleFrameSamples >= 3) {
             val layers = listLayers(targetPackage)
             frameLayer = chooseLatencyLayer(layers, newerThanNanos = lastPresentedNanos)
             if (frameLayer != null) {
                 staleFrameSamples = 0
+                frameLows.reset()
             } else if (switchToTimeStats(targetPackage, layers)) {
                 // The activation dump is the new counter baseline. Avoid a second large dump in the
                 // same binder call; the next sample will report deltas from this transition point.
                 return FrameReading("surfaceflinger-timestats", 500, frameLayer, 0, null, null, null, true)
+            }
+        }
+        else if (++samplesSinceLayerCheck >= LAYER_RECHECK_SAMPLES) {
+            samplesSinceLayerCheck = 0
+            val better = chooseLatencyLayer(listLayers(targetPackage))
+            if (better != null && better != frameLayer) {
+                frameLayer = better
+                frameLows.reset()
+                lastPresentedNanos = frameSessionStartedNanos
+                staleFrameSamples = 0
             }
         }
         val layer = frameLayer ?: return FrameReading(frameBackend, 0, null, 0, null, null, null, true, "surface_layer_unavailable")
@@ -535,13 +696,18 @@ class SystemHostTelemetrySource(
         val sessionFrames = window.presentedNanos.filter { it >= frameSessionStartedNanos }
         val recent = HostTelemetryParsers.rollingPresentedNanos(sessionFrames)
         val newFrames = recent.count { it > lastPresentedNanos }
+        // Frame rate, pacing and lows describe the game's own frames, so copies of a frame the
+        // app presented twice are left out. Staleness still counts every presented frame.
+        val repeats = HostTelemetryParsers.repeatedFrames(recent, window.readyNanosByPresented)
+        val gameFrames = if (repeats.isEmpty()) recent else recent.filterNot(repeats::contains)
+        frameLows.addFrames(gameFrames.filter { it > lastPresentedNanos })
         val latest = recent.lastOrNull()
         if (latest != null && latest > lastPresentedNanos) lastPresentedNanos = latest
-        val fpsMilli = if (recent.size >= 2) {
-            val span = recent.last() - recent.first()
-            if (span > 0L) (((recent.size - 1).toDouble() * 1_000_000_000_000.0) / span.toDouble()).roundToInt().coerceIn(0, 1_000_000) else null
+        val fpsMilli = if (gameFrames.size >= 2) {
+            val span = gameFrames.last() - gameFrames.first()
+            if (span > 0L) (((gameFrames.size - 1).toDouble() * 1_000_000_000_000.0) / span.toDouble()).roundToInt().coerceIn(0, 1_000_000) else null
         } else null
-        val intervals = recent.zipWithNext { before, after -> after - before }.filter { it > 0L }
+        val intervals = gameFrames.zipWithNext { before, after -> after - before }.filter { it > 0L }
         val p95 = intervals.sorted().let { sorted ->
             if (sorted.isEmpty()) null else sorted[(ceil(sorted.size * 0.95).toInt() - 1).coerceIn(0, sorted.lastIndex)]
         }
@@ -552,7 +718,11 @@ class SystemHostTelemetrySource(
         }
         val stale = newFrames == 0
         staleFrameSamples = if (stale) staleFrameSamples + 1 else 0
-        return FrameReading("surfaceflinger-latency", 1000, layer, newFrames, fpsMilli, p95, slowRatio, stale)
+        return FrameReading(
+            "surfaceflinger-latency", 1000, layer, newFrames, fpsMilli, p95, slowRatio, stale,
+            fps1LowMilli = frameLows.fps1PercentLowMilli(),
+            fps01LowMilli = frameLows.fps01PercentLowMilli(),
+        )
     }
 
     private fun sampleTimeStats(targetPackage: String): FrameReading {
@@ -608,18 +778,31 @@ class SystemHostTelemetrySource(
         return HostTelemetryParsers.surfaceLayers(result.stdout, packageName)
     }
 
+    /**
+     * Picks the layer that is actually presenting the game. The newest frame alone is not enough:
+     * on the RP4 Pro the activity window of an emulator (2 FPS of UI updates) often has a newer
+     * frame than the game's SurfaceView (50 FPS), which made the HUD report 2 FPS. Layers are
+     * ranked by how many frames they presented in the rolling window; the newest frame only
+     * discards dead layers and breaks ties.
+     */
     private fun chooseLatencyLayer(layers: List<String>, newerThanNanos: Long? = null): String? {
         if (layers.isEmpty()) return null
         // The layer parser applies the command-safety bound. Probe every retained candidate before
         // choosing so lexical ordering cannot hide a later, actively presenting application layer.
-        return layers.map { layer ->
+        val probed = layers.mapNotNull { layer ->
             val result = runCatching { runner.run(listOf(dumpsys, "SurfaceFlinger", "--latency", layer)) }.getOrNull()
-            val latest = result?.takeIf { it.exitCode == 0 && !it.timedOut && !it.truncated }
-                ?.let { HostTelemetryParsers.surfaceLatency(it.stdout).presentedNanos.lastOrNull() } ?: Long.MIN_VALUE
-            layer to latest
-        }.filter { (_, latest) ->
-            latest != Long.MIN_VALUE && (newerThanNanos == null || latest > newerThanNanos)
-        }.maxWithOrNull(compareBy<Pair<String, Long>> { it.second }.thenByDescending { it.first })?.first
+            val presented = result?.takeIf { it.exitCode == 0 && !it.timedOut && !it.truncated }
+                ?.let { HostTelemetryParsers.surfaceLatency(it.stdout).presentedNanos }
+                ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val latest = presented.last()
+            if (newerThanNanos != null && latest <= newerThanNanos) return@mapNotNull null
+            Triple(layer, latest, HostTelemetryParsers.rollingPresentedNanos(presented).size)
+        }
+        val newest = probed.maxOfOrNull { it.second } ?: return null
+        return probed
+            .filter { it.second >= newest - LAYER_ACTIVE_WINDOW_NANOS }
+            .maxWithOrNull(compareBy<Triple<String, Long, Int>> { it.third }.thenBy { it.second }.thenByDescending { it.first })
+            ?.first
     }
 
     private fun switchToTimeStats(targetPackage: String, fallbackLayers: List<String>): Boolean {
@@ -678,6 +861,10 @@ class SystemHostTelemetrySource(
             gpu.maxPath.startsWith("/sys/class/kgsl/kgsl-3d0/") -> listOf(
                 GpuBusyNode("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", true),
                 GpuBusyNode("/sys/class/kgsl/kgsl-3d0/gpubusy", false),
+            )
+            // MediaTek GED: "76 0 24" is active, blocked and idle percent; the first number is the load.
+            gpu.maxPath.startsWith("/sys/kernel/ged/") -> listOf(
+                GpuBusyNode("/sys/kernel/ged/hal/gpu_utilization", true),
             )
             gpu.maxPath.startsWith("/sys/class/devfreq/") && '/' !in gpu.id -> listOf(
                 GpuBusyNode("/sys/class/devfreq/${gpu.id}/load", true),
