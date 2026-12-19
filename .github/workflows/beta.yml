@@ -1,11 +1,11 @@
 name: Beta
 
-# Every push to the fork's branch rebuilds the single "beta" prerelease.
+# Every push to the develop branch rebuilds the single "beta" prerelease.
 # The beta tag moves to the pushed commit and the assets are replaced.
 on:
   push:
     branches:
-      - feat/rp4pro-support
+      - develop
 
 permissions:
   contents: write

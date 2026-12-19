@@ -1,6 +1,6 @@
 name: Release
 
-# Push a version tag from the fork's branch to build and publish a release:
+# Push a version tag from the develop branch to build and publish a release:
 #   git tag -a v0.1.0 -m "Release v0.1.0" && git push origin v0.1.0
 # The tag must match versionName in app/build.gradle.kts.
 on:
@@ -43,9 +43,9 @@ jobs:
             exit 1
           fi
 
-          git fetch origin feat/rp4pro-support
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/feat/rp4pro-support; then
-            echo "::error::$tag is not on feat/rp4pro-support."
+          git fetch origin develop
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/develop; then
+            echo "::error::$tag is not on develop."
             exit 1
           fi
 
